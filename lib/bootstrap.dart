@@ -15,7 +15,9 @@ Future<String> ensureLocalStore(AppDatabase db) async {
   await db.into(db.stores).insert(StoresCompanion.insert(
         id: id,
         name: 'My Krishi Kendra',
-        gstScheme: 'regular',
+        // Pilot shop's confirmed scheme. The authoritative flag billing reads is
+        // the `settings` config key (CLAUDE.md §8); this column is kept in step.
+        gstScheme: 'composition',
         createdAt: now,
         updatedAt: now,
       ));

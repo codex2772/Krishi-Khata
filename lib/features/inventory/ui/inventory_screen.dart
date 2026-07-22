@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/money/quantity.dart';
+import '../../../features/billing/ui/billing_screen.dart';
+import '../../../features/billing/ui/subsidized_capture_screen.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/stock_service.dart';
 import 'opening_stock_screen.dart';
@@ -57,6 +59,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
       appBar: AppBar(
         title: Text(l10n.inventoryTitle),
         actions: [
+          IconButton(
+            tooltip: l10n.newBillAction,
+            icon: const Icon(Icons.receipt_long),
+            onPressed: () => _push(const BillingScreen()),
+          ),
+          IconButton(
+            tooltip: l10n.posSaleAction,
+            icon: const Icon(Icons.point_of_sale),
+            onPressed: () => _push(const SubsidizedCaptureScreen()),
+          ),
           IconButton(
             tooltip: l10n.stockInAction,
             icon: const Icon(Icons.add_box_outlined),

@@ -5,6 +5,9 @@ import 'package:krishi_khata/bootstrap.dart';
 import 'package:krishi_khata/core/config/config_service.dart';
 import 'package:krishi_khata/data/local/database.dart';
 import 'package:krishi_khata/data/local/local_database.dart';
+import 'package:krishi_khata/features/billing/data/batch_repository.dart';
+import 'package:krishi_khata/features/billing/data/billing_service.dart';
+import 'package:krishi_khata/features/billing/data/customer_repository.dart';
 import 'package:krishi_khata/features/inventory/data/product_repository.dart';
 import 'package:krishi_khata/features/inventory/data/stock_service.dart';
 import 'package:krishi_khata/features/inventory/ui/inventory_screen.dart';
@@ -33,6 +36,9 @@ Widget _wrap(_Ctx c, Widget child) => AppScope(
       config: c.config,
       products: c.products,
       stock: c.stock,
+      billing: BillingService(c.db, storeId: c.storeId, config: c.config),
+      customers: CustomerRepository(c.db, storeId: c.storeId),
+      batches: BatchRepository(c.db, storeId: c.storeId),
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

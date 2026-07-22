@@ -25,7 +25,10 @@ class ConfigKeys {
 
 /// Placeholder seed values — TO BE CONFIRMED per shop / per current regulation.
 const Map<String, String> kSeedConfigPlaceholders = {
-  ConfigKeys.gstScheme: 'regular',
+  // Pilot shop confirmed the composition scheme (Bill of Supply, GST never
+  // charged/displayed). A future Settings screen lets a regular dealer switch;
+  // billing reads this flag and branches — it is never hardcoded (CLAUDE.md §8).
+  ConfigKeys.gstScheme: 'composition',
   ConfigKeys.defaultGstRateBp: '500', // 5% — placeholder, confirm per HSN
   ConfigKeys.invoicePrefix: 'INV',
   ConfigKeys.language: 'en',

@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:krishi_khata/app_scope.dart';
+import 'package:krishi_khata/bootstrap.dart';
+import 'package:krishi_khata/core/config/config_keys.dart';
+import 'package:krishi_khata/core/config/config_service.dart';
+import 'package:krishi_khata/data/local/database.dart';
+import 'package:krishi_khata/data/local/local_database.dart';
+import 'package:krishi_khata/features/billing/data/batch_repository.dart';
+import 'package:krishi_khata/features/billing/data/billing_service.dart';
+import 'package:krishi_khata/features/billing/data/customer_repository.dart';
+import 'package:krishi_khata/features/inventory/data/product_repository.dart';
+import 'package:krishi_khata/features/inventory/data/stock_service.dart';
+import 'package:krishi_khata/l10n/app_localizations.dart';
+
+/// A fully-wired store over an in-memory Drift DB (no PowerSync), for service and
+/// widget tests. Defaults to the pilot's **composition** scheme (Bill of Supply,
+/// no GST) unless a different [scheme] is requested.
+class Harness {
+  final AppDatabase db;
+  final String storeId;
+  final ConfigService config;
+  final ProductRepository products;
+  final StockService stock;
+  final BillingService billing;
+  final CustomerRepository customers;
+  final BatchRepository batches;
+
+  Harness(
+    this.db,
+    this.storeId,
+    this.config,
+    this.products,
+    this.stock,
+    this.billing,
+    this.customers,
+    this.batches,
+  );
+
+  Future<void> close() => db.close();
+}
+
+Future<Harness> newHarness({String? scheme}) async {
+  final db = openLocalDatabase(); // in-memory, Drift schema, guard installed
+  final storeId = await ensureLocalStore(db);
+  final config = await bootstrapConfig(db, storeId);
+  if (scheme != null) {
+    await config.setString(ConfigKeys.gstScheme, scheme);
+  }
+  return Harness(
+    db,
+    storeId,
+    config,
+    ProductRepository(db, storeId: storeId),
+    StockService(db, storeId: storeId),
+    BillingService(db, storeId: storeId, config: config),
+    CustomerRepository(db, storeId: storeId),
+    BatchRepository(db, storeId: storeId),
+  );
+}
+
+/// Wrap a screen with the store's [AppScope] + a localized [MaterialApp]. The
+/// screen is the home route.
+Widget wrapScreen(Harness h, Widget child) => _scope(
+      h,
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: child,
+      ),
+    );
+
+/// Like [wrapScreen] but the screen is *pushed* over a trivial launcher, so a
+/// screen that calls `Navigator.pop` on save has a route to return to.
+Widget wrapPushed(Harness h, Widget child) => _scope(
+      h,
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: _Launcher(child: child),
+      ),
+    );
+
+Widget _scope(Harness h, Widget child) => AppScope(
+      db: h.db,
+      storeId: h.storeId,
+      config: h.config,
+      products: h.products,
+      stock: h.stock,
+      billing: h.billing,
+      customers: h.customers,
+      batches: h.batches,
+      child: child,
+    );
+
+class _Launcher extends StatefulWidget {
+  const _Launcher({required this.child});
+  final Widget child;
+
+  @override
+  State<_Launcher> createState() => _LauncherState();
+}
+
+class _LauncherState extends State<_Launcher> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => widget.child));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: SizedBox());
+}
