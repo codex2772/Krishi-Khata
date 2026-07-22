@@ -131,5 +131,46 @@
   "fieldPosTxnId": "PoS txn ID",
   "onCreditLabel": "On credit",
   "recordPosSale": "Record sale",
-  "posSaleSaved": "Recorded"
+  "posSaleSaved": "Recorded",
+
+  "totalUdhaar": "Total udhaar",
+  "searchCustomerHint": "Search name / phone / village…",
+  "noCustomers": "No customers yet. Add one or import opening balances.",
+  "settledLabel": "Settled",
+  "openingBalanceAction": "Opening balances",
+  "newCustomerTitle": "New customer",
+  "editCustomerTitle": "Edit customer",
+  "fieldNotes": "Notes",
+
+  "recordPayment": "Record payment",
+  "savePayment": "Save payment",
+  "paymentSaved": "Payment recorded",
+  "paymentMethodLabel": "Method",
+  "methodUpi": "UPI",
+  "methodCheque": "Cheque",
+  "methodBank": "Bank",
+  "fieldNote": "Note",
+
+  "statementEmpty": "No entries yet.",
+  "runningBalanceLabel": "Balance",
+  "ledgerOpening": "Opening balance",
+  "ledgerCreditSale": "Credit sale",
+  "ledgerPayment": "Payment",
+  "ledgerAdjustment": "Adjustment",
+  "ledgerReversal": "Correction (reversal)",
+  "reverseEntry": "Reverse this charge",
+  "reverseConfirmBody": "Add a correcting entry that cancels this charge? The original entry is kept untouched.",
+  "reverse": "Reverse",
+  "reversedToast": "Correction added",
+
+  "sendReminder": "Send reminder",
+  "reminderTitle": "WhatsApp reminder",
+  "reminderNote": "Opens WhatsApp with the reminder ready to send. You tap send — nothing is sent automatically and no document is attached.",
+
+  "openingBalanceTitle": "Opening balances (udhaar)",
+  "openingBalanceHint": "Enter each farmer's existing udhaar. Type name and amount, press Enter to add the next.",
+  "fieldOpeningAmount": "Opening udhaar (₹)",
+  "saveOpeningBalances": "Save opening balances",
+  "openingBalancesSaved": "Opening balances saved",
+  "openingNeedsRows": "Add at least one farmer."
 }

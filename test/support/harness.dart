@@ -10,6 +10,9 @@ import 'package:krishi_khata/features/billing/data/billing_service.dart';
 import 'package:krishi_khata/features/billing/data/customer_repository.dart';
 import 'package:krishi_khata/features/inventory/data/product_repository.dart';
 import 'package:krishi_khata/features/inventory/data/stock_service.dart';
+import 'package:krishi_khata/features/khata/data/khata_repository.dart';
+import 'package:krishi_khata/features/khata/data/ledger_repository.dart';
+import 'package:krishi_khata/features/khata/data/payment_service.dart';
 import 'package:krishi_khata/l10n/app_localizations.dart';
 
 /// A fully-wired store over an in-memory Drift DB (no PowerSync), for service and
@@ -24,6 +27,9 @@ class Harness {
   final BillingService billing;
   final CustomerRepository customers;
   final BatchRepository batches;
+  final KhataRepository khata;
+  final LedgerRepository ledger;
+  final PaymentService payments;
 
   Harness(
     this.db,
@@ -34,6 +40,9 @@ class Harness {
     this.billing,
     this.customers,
     this.batches,
+    this.khata,
+    this.ledger,
+    this.payments,
   );
 
   Future<void> close() => db.close();
@@ -55,6 +64,9 @@ Future<Harness> newHarness({String? scheme}) async {
     BillingService(db, storeId: storeId, config: config),
     CustomerRepository(db, storeId: storeId),
     BatchRepository(db, storeId: storeId),
+    KhataRepository(db, storeId: storeId),
+    LedgerRepository(db, storeId: storeId),
+    PaymentService(db, storeId: storeId),
   );
 }
 
@@ -89,6 +101,9 @@ Widget _scope(Harness h, Widget child) => AppScope(
       billing: h.billing,
       customers: h.customers,
       batches: h.batches,
+      khata: h.khata,
+      ledger: h.ledger,
+      payments: h.payments,
       child: child,
     );
 

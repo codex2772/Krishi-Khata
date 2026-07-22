@@ -43,9 +43,27 @@ class CustomerRepository {
     return id;
   }
 
+  /// Edit an existing customer (master table — a normal UPDATE, allowed).
+  Future<void> update(String id, CustomerDraft d) async {
+    await (_db.update(_db.customers)..where((t) => t.id.equals(id))).write(
+      CustomersCompanion(
+        name: Value(d.name),
+        phone: Value(d.phone),
+        village: Value(d.village),
+        notes: Value(d.notes),
+        updatedAt: Value(nowIso()),
+      ),
+    );
+  }
+
   Future<Customer?> getById(String id) =>
       (_db.select(_db.customers)..where((t) => t.id.equals(id)))
           .getSingleOrNull();
+
+  /// Live single-customer stream (statement header reflects edits live).
+  Stream<Customer?> watchById(String id) =>
+      (_db.select(_db.customers)..where((t) => t.id.equals(id)))
+          .watchSingleOrNull();
 
   /// All non-deleted customers in the store, name-sorted (for the picker).
   Future<List<Customer>> all() => (_db.select(_db.customers)

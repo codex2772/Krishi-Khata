@@ -130,5 +130,46 @@
   "fieldPosTxnId": "PoS लेनदेन आईडी",
   "onCreditLabel": "उधार पर",
   "recordPosSale": "बिक्री दर्ज करें",
-  "posSaleSaved": "दर्ज किया गया"
+  "posSaleSaved": "दर्ज किया गया",
+
+  "totalUdhaar": "कुल उधार",
+  "searchCustomerHint": "नाम / फ़ोन / गाँव खोजें…",
+  "noCustomers": "अभी कोई ग्राहक नहीं। एक जोड़ें या शुरुआती बकाया भरें।",
+  "settledLabel": "चुकता",
+  "openingBalanceAction": "शुरुआती बकाया",
+  "newCustomerTitle": "नया ग्राहक",
+  "editCustomerTitle": "ग्राहक संपादित करें",
+  "fieldNotes": "टिप्पणी",
+
+  "recordPayment": "भुगतान दर्ज करें",
+  "savePayment": "भुगतान सहेजें",
+  "paymentSaved": "भुगतान दर्ज हुआ",
+  "paymentMethodLabel": "माध्यम",
+  "methodUpi": "UPI",
+  "methodCheque": "चेक",
+  "methodBank": "बैंक",
+  "fieldNote": "टिप्पणी",
+
+  "statementEmpty": "अभी कोई प्रविष्टि नहीं।",
+  "runningBalanceLabel": "बकाया",
+  "ledgerOpening": "शुरुआती बकाया",
+  "ledgerCreditSale": "उधार बिक्री",
+  "ledgerPayment": "भुगतान",
+  "ledgerAdjustment": "समायोजन",
+  "ledgerReversal": "सुधार (रिवर्सल)",
+  "reverseEntry": "यह चार्ज वापस करें",
+  "reverseConfirmBody": "इस चार्ज को रद्द करने वाली एक सुधार प्रविष्टि जोड़ें? मूल प्रविष्टि अछूती रहेगी।",
+  "reverse": "वापस करें",
+  "reversedToast": "सुधार जोड़ा गया",
+
+  "sendReminder": "याद दिलाएँ",
+  "reminderTitle": "WhatsApp रिमाइंडर",
+  "reminderNote": "WhatsApp खुलेगा और रिमाइंडर भेजने के लिए तैयार होगा। आप स्वयं भेजते हैं — कुछ भी अपने आप नहीं भेजा जाता और कोई दस्तावेज़ संलग्न नहीं होता।",
+
+  "openingBalanceTitle": "शुरुआती बकाया (उधार)",
+  "openingBalanceHint": "हर किसान का मौजूदा उधार भरें। नाम और राशि टाइप करें, अगली प्रविष्टि के लिए Enter दबाएँ।",
+  "fieldOpeningAmount": "शुरुआती उधार (₹)",
+  "saveOpeningBalances": "शुरुआती बकाया सहेजें",
+  "openingBalancesSaved": "शुरुआती बकाया सहेजा गया",
+  "openingNeedsRows": "कम से कम एक किसान जोड़ें।"
 }

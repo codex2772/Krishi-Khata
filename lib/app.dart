@@ -9,6 +9,9 @@ import 'features/billing/data/customer_repository.dart';
 import 'features/inventory/data/product_repository.dart';
 import 'features/inventory/data/stock_service.dart';
 import 'features/inventory/ui/inventory_screen.dart';
+import 'features/khata/data/khata_repository.dart';
+import 'features/khata/data/ledger_repository.dart';
+import 'features/khata/data/payment_service.dart';
 import 'l10n/app_localizations.dart';
 
 /// Root app widget. Phase 1 (products + inventory + billing slices): the local
@@ -24,6 +27,9 @@ class KrishiKhataApp extends StatelessWidget {
     required this.billing,
     required this.customers,
     required this.batches,
+    required this.khata,
+    required this.ledger,
+    required this.payments,
   });
 
   final AppDatabase db;
@@ -34,6 +40,9 @@ class KrishiKhataApp extends StatelessWidget {
   final BillingService billing;
   final CustomerRepository customers;
   final BatchRepository batches;
+  final KhataRepository khata;
+  final LedgerRepository ledger;
+  final PaymentService payments;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +57,9 @@ class KrishiKhataApp extends StatelessWidget {
       billing: billing,
       customers: customers,
       batches: batches,
+      khata: khata,
+      ledger: ledger,
+      payments: payments,
       child: MaterialApp(
         onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appTitle,
         localizationsDelegates: AppLocalizations.localizationsDelegates,

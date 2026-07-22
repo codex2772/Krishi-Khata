@@ -7,6 +7,9 @@ import 'features/billing/data/billing_service.dart';
 import 'features/billing/data/customer_repository.dart';
 import 'features/inventory/data/product_repository.dart';
 import 'features/inventory/data/stock_service.dart';
+import 'features/khata/data/khata_repository.dart';
+import 'features/khata/data/ledger_repository.dart';
+import 'features/khata/data/payment_service.dart';
 
 /// Dependency holder for the current store, exposed to the widget tree. Keeps
 /// screens free of global singletons and trivially testable (wrap with a test
@@ -22,6 +25,9 @@ class AppScope extends InheritedWidget {
     required this.billing,
     required this.customers,
     required this.batches,
+    required this.khata,
+    required this.ledger,
+    required this.payments,
     required super.child,
   });
 
@@ -33,6 +39,9 @@ class AppScope extends InheritedWidget {
   final BillingService billing;
   final CustomerRepository customers;
   final BatchRepository batches;
+  final KhataRepository khata;
+  final LedgerRepository ledger;
+  final PaymentService payments;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();

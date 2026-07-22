@@ -16,6 +16,9 @@ import 'features/billing/data/billing_service.dart';
 import 'features/billing/data/customer_repository.dart';
 import 'features/inventory/data/product_repository.dart';
 import 'features/inventory/data/stock_service.dart';
+import 'features/khata/data/khata_repository.dart';
+import 'features/khata/data/ledger_repository.dart';
+import 'features/khata/data/payment_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,5 +54,8 @@ Future<void> main() async {
     billing: BillingService(db, storeId: storeId, config: config),
     customers: CustomerRepository(db, storeId: storeId),
     batches: BatchRepository(db, storeId: storeId),
+    khata: KhataRepository(db, storeId: storeId),
+    ledger: LedgerRepository(db, storeId: storeId),
+    payments: PaymentService(db, storeId: storeId),
   ));
 }
