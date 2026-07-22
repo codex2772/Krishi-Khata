@@ -1,0 +1,258 @@
+import 'package:drift/drift.dart';
+
+import '../../../core/ids/id_generator.dart';
+import '../../../core/money/quantity.dart';
+import '../../../core/util/time.dart';
+import '../../../data/local/database.dart';
+import '../domain/inventory.dart';
+
+/// One line of a stock-in (purchase). Creates a batch + an append-only
+/// `purchase_in` movement. All quantities are base-unit milli; prices are paise.
+class StockInLine {
+  final String productId;
+  final String batchNumber;
+  final String? mfgDate; // YYYY-MM-DD
+  final String? expiryDate; // YYYY-MM-DD
+  final int qtyMilli; // > 0
+  final int purchasePricePaise; // per base unit
+  final int gstRateBp;
+
+  const StockInLine({
+    required this.productId,
+    required this.batchNumber,
+    this.mfgDate,
+    this.expiryDate,
+    required this.qtyMilli,
+    required this.purchasePricePaise,
+    this.gstRateBp = 0,
+  });
+}
+
+/// One line of a bulk opening-stock entry (mid-season onboarding). Recorded as
+/// an `adjustment` movement with source `opening` — no supplier/purchase doc.
+class OpeningStockLine {
+  final String productId;
+  final int qtyMilli;
+  final String? batchNumber;
+  final String? expiryDate;
+
+  const OpeningStockLine({
+    required this.productId,
+    required this.qtyMilli,
+    this.batchNumber,
+    this.expiryDate,
+  });
+}
+
+/// A product plus its DERIVED stock (never stored). Stock = Σ qty_delta_milli.
+class InventoryRow {
+  final Product product;
+  final int stockMilli;
+  const InventoryRow({required this.product, required this.stockMilli});
+
+  bool get isLowStock {
+    final r = product.reorderLevelMilli;
+    return r != null && stockMilli <= r;
+  }
+}
+
+class StockService {
+  StockService(this._db, {required this.storeId});
+
+  final AppDatabase _db;
+  final String storeId;
+
+  /// Record a purchase: creates the purchase, a batch + purchase_item per line,
+  /// and a `purchase_in` movement per line. Returns the purchase id.
+  ///
+  /// Everything runs in one transaction so a bill and its stock effects can
+  /// never be half-written.
+  Future<String> recordStockIn({
+    String? supplierId,
+    String? supplierInvoiceNo,
+    String? purchaseDate,
+    required List<StockInLine> lines,
+  }) async {
+    return _db.transaction<String>(() async {
+      final now = nowIso();
+      final date = purchaseDate ?? todayDate();
+      final purchaseId = Ids.newId();
+
+      var total = 0;
+      for (final line in lines) {
+        total += lineAmountPaise(Quantity(line.qtyMilli), line.purchasePricePaise);
+      }
+
+      await _db.into(_db.purchases).insert(PurchasesCompanion.insert(
+            id: purchaseId,
+            storeId: storeId,
+            purchaseDate: date,
+            totalPaise: total,
+            createdAt: now,
+            updatedAt: now,
+            supplierId: Value(supplierId),
+            supplierInvoiceNo: Value(supplierInvoiceNo),
+          ));
+
+      for (final line in lines) {
+        final batchId = Ids.newId();
+        await _db.into(_db.productBatches).insert(ProductBatchesCompanion.insert(
+              id: batchId,
+              storeId: storeId,
+              productId: line.productId,
+              batchNumber: line.batchNumber,
+              createdAt: now,
+              updatedAt: now,
+              mfgDate: Value(line.mfgDate),
+              expiryDate: Value(line.expiryDate),
+              purchasePricePaise: Value(line.purchasePricePaise),
+              supplierId: Value(supplierId),
+            ));
+
+        final lineTotal =
+            lineAmountPaise(Quantity(line.qtyMilli), line.purchasePricePaise);
+        await _db.into(_db.purchaseItems).insert(PurchaseItemsCompanion.insert(
+              id: Ids.newId(),
+              storeId: storeId,
+              purchaseId: purchaseId,
+              productId: line.productId,
+              qtyMilli: line.qtyMilli,
+              unitPricePaise: line.purchasePricePaise,
+              gstRateBp: line.gstRateBp,
+              lineTotalPaise: lineTotal,
+              createdAt: now,
+              updatedAt: now,
+              batchId: Value(batchId),
+            ));
+
+        await _appendMovement(
+          productId: line.productId,
+          batchId: batchId,
+          type: StockMovementType.purchaseIn,
+          qtyDeltaMilli: line.qtyMilli,
+          sourceType: StockSource.purchase,
+          sourceId: purchaseId,
+          date: date,
+        );
+      }
+
+      return purchaseId;
+    });
+  }
+
+  /// Bulk opening stock for onboarding. Each line optionally creates a batch and
+  /// writes one `adjustment`/`opening` movement.
+  Future<void> recordOpeningStock(List<OpeningStockLine> lines) async {
+    await _db.transaction(() async {
+      final now = nowIso();
+      final date = todayDate();
+      for (final line in lines) {
+        String? batchId;
+        if (line.batchNumber != null && line.batchNumber!.isNotEmpty) {
+          batchId = Ids.newId();
+          await _db.into(_db.productBatches).insert(
+                ProductBatchesCompanion.insert(
+                  id: batchId,
+                  storeId: storeId,
+                  productId: line.productId,
+                  batchNumber: line.batchNumber!,
+                  createdAt: now,
+                  updatedAt: now,
+                  expiryDate: Value(line.expiryDate),
+                ),
+              );
+        }
+        await _appendMovement(
+          productId: line.productId,
+          batchId: batchId,
+          type: StockMovementType.adjustment,
+          qtyDeltaMilli: line.qtyMilli,
+          sourceType: StockSource.opening,
+          sourceId: null,
+          date: date,
+          note: 'opening stock',
+        );
+      }
+    });
+  }
+
+  /// Manual stock correction (+/-). Recorded as a new `adjustment` movement —
+  /// never by editing history (CLAUDE.md §4).
+  Future<void> recordAdjustment({
+    required String productId,
+    String? batchId,
+    required int qtyDeltaMilli,
+    String? note,
+  }) async {
+    await _appendMovement(
+      productId: productId,
+      batchId: batchId,
+      type: StockMovementType.adjustment,
+      qtyDeltaMilli: qtyDeltaMilli,
+      sourceType: StockSource.manual,
+      sourceId: null,
+      date: todayDate(),
+      note: note,
+    );
+  }
+
+  Future<void> _appendMovement({
+    required String productId,
+    String? batchId,
+    required String type,
+    required int qtyDeltaMilli,
+    required String sourceType,
+    String? sourceId,
+    required String date,
+    String? note,
+  }) {
+    return _db.into(_db.stockMovements).insert(StockMovementsCompanion.insert(
+          id: Ids.newId(),
+          storeId: storeId,
+          productId: productId,
+          movementDate: date,
+          type: type,
+          qtyDeltaMilli: qtyDeltaMilli,
+          sourceType: sourceType,
+          createdAt: nowIso(),
+          batchId: Value(batchId),
+          sourceId: Value(sourceId),
+          note: Value(note),
+        ));
+  }
+
+  /// Live inventory: every non-deleted product with its DERIVED stock
+  /// (Σ qty_delta_milli). Filter by name/name_hi/hsn/barcode.
+  Stream<List<InventoryRow>> watchInventory({String query = ''}) {
+    final stock = _db.stockMovements.qtyDeltaMilli.sum();
+    final q = _db.select(_db.products).join([
+      leftOuterJoin(
+        _db.stockMovements,
+        _db.stockMovements.productId.equalsExp(_db.products.id),
+      ),
+    ])
+      ..where(_db.products.storeId.equals(storeId) &
+          _db.products.deletedAt.isNull());
+
+    final term = query.trim();
+    if (term.isNotEmpty) {
+      final like = '%$term%';
+      q.where(_db.products.name.like(like) |
+          _db.products.nameHi.like(like) |
+          _db.products.hsnCode.like(like) |
+          _db.products.barcode.like(like));
+    }
+
+    q
+      ..addColumns([stock])
+      ..groupBy([_db.products.id])
+      ..orderBy([OrderingTerm(expression: _db.products.name)]);
+
+    return q.watch().map((rows) => rows
+        .map((r) => InventoryRow(
+              product: r.readTable(_db.products),
+              stockMilli: r.read(stock) ?? 0,
+            ))
+        .toList());
+  }
+}

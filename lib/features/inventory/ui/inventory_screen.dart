@@ -1,0 +1,152 @@
+import 'package:flutter/material.dart';
+
+import '../../../app_scope.dart';
+import '../../../core/money/quantity.dart';
+import '../../../l10n/app_localizations.dart';
+import '../data/stock_service.dart';
+import 'opening_stock_screen.dart';
+import 'product_form_screen.dart';
+import 'stock_in_screen.dart';
+
+/// Inventory list: keyboard-driven search + barcode-wedge input, each product
+/// shown with its DERIVED stock (never a stored balance).
+class InventoryScreen extends StatefulWidget {
+  const InventoryScreen({super.key});
+
+  @override
+  State<InventoryScreen> createState() => _InventoryScreenState();
+}
+
+class _InventoryScreenState extends State<InventoryScreen> {
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) _searchFocus.requestFocus(); // keep the counter keyboard-ready
+  }
+
+  /// Barcode-wedge: a scanner types the code + Enter into the focused field. If
+  /// it matches a product exactly, open it; otherwise the term just filters.
+  Future<void> _onSubmitted(String value) async {
+    final code = value.trim();
+    if (code.isEmpty) return;
+    final product = await AppScope.of(context).products.getByBarcode(code);
+    if (product != null && mounted) {
+      await _push(ProductFormScreen(existing: product));
+      _search.clear();
+      setState(() => _query = '');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scope = AppScope.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.inventoryTitle),
+        actions: [
+          IconButton(
+            tooltip: l10n.stockInAction,
+            icon: const Icon(Icons.add_box_outlined),
+            onPressed: () => _push(const StockInScreen()),
+          ),
+          IconButton(
+            tooltip: l10n.openingStockAction,
+            icon: const Icon(Icons.playlist_add),
+            onPressed: () => _push(const OpeningStockScreen()),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _push(const ProductFormScreen()),
+        icon: const Icon(Icons.add),
+        label: Text(l10n.addProduct),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              controller: _search,
+              focusNode: _searchFocus,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: l10n.searchOrScanHint,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (v) => setState(() => _query = v),
+              onSubmitted: _onSubmitted,
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<List<InventoryRow>>(
+              stream: scope.stock.watchInventory(query: _query),
+              builder: (context, snap) {
+                final rows = snap.data ?? const <InventoryRow>[];
+                if (snap.connectionState == ConnectionState.waiting &&
+                    !snap.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (rows.isEmpty) {
+                  return Center(child: Text(l10n.noProducts));
+                }
+                return ListView.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, i) =>
+                      _InventoryTile(row: rows[i], onEdit: _push),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InventoryTile extends StatelessWidget {
+  const _InventoryTile({required this.row, required this.onEdit});
+
+  final InventoryRow row;
+  final Future<void> Function(Widget) onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = row.product;
+    final stockText = '${Quantity(row.stockMilli).format()} ${p.unit}';
+
+    return ListTile(
+      title: Text(p.name),
+      subtitle: p.nameHi == null ? null : Text(p.nameHi!),
+      onTap: () => onEdit(ProductFormScreen(existing: p)),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(stockText,
+              key: const Key('stock-value'),
+              style: Theme.of(context).textTheme.titleMedium),
+          if (row.isLowStock)
+            Text(l10n.lowStockBadge,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ],
+      ),
+    );
+  }
+}

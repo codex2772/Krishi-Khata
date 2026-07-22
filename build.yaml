@@ -1,0 +1,8 @@
+# Drift code generation options.
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Prefer generated named parameters for readable inserts/updates.
+          named_parameters: true

@@ -1,0 +1,55 @@
+name: krishi_khata
+description: Khata, billing, inventory & FCO/GST compliance for Krishi Kendras.
+publish_to: "none"
+version: 0.0.1+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+# Sync-critical packages are PINNED to PowerSync's CURRENT documented compatible
+# set (the v2 line), verified with `flutter pub get` on 2026-07-22. pubspec.lock
+# is committed for full-graph reproducibility — bump these four deliberately,
+# together, and re-run pub get. Compatibility guarantee:
+#   - powersync 2.3.1        requires sqlite3 ^3.3.3, sqlite_async ^0.14.3,
+#                            sqlite3_flutter_libs ^0.6.0+eol
+#     (docs.powersync.com/client-sdks/orms/flutter-orm-support + pub.dev/powersync)
+#   - drift_sqlite_async 0.3.1 requires drift >=2.28 <3.0, sqlite_async ^0.14.0,
+#                            sqlite3 ^3.2.0  (pub.dev/drift_sqlite_async)
+# Resolved & pinned: drift 2.34.2, drift_dev 2.34.0, sqlite3 3.5.0,
+# sqlite_async 0.14.3, sqlite3_flutter_libs 0.6.0+eol. (drift 2.31.0 was the old
+# pre-v2 pin and caps sqlite3 at <3.0 via drift_dev — incompatible with v2.)
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # Local DB (source of truth) + PowerSync-owned connection integration.
+  drift: 2.34.2
+  drift_sqlite_async: 0.3.1
+  sqlite3: 3.5.0
+  sqlite3_flutter_libs: ^0.6.0 # resolves to 0.6.0+eol (powersync requires ^0.6.0+eol)
+
+  # Offline-first sync engine + backend.
+  powersync: 2.3.1
+  supabase_flutter: ^2.16.0
+
+  # Utilities.
+  uuid: ^4.6.0
+  path: ^1.9.0
+  path_provider: ^2.1.6
+  intl: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  drift_dev: 2.34.0 # generator for drift 2.34.2
+  build_runner: ^2.15.1
+  flutter_lints: ^4.0.0
+
+flutter:
+  generate: true # enables gen-l10n (uses l10n.yaml)
+  uses-material-design: true

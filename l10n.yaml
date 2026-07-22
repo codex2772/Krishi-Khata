@@ -1,0 +1,9 @@
+# Flutter gen-l10n configuration (CLAUDE.md §9).
+# Generated AppLocalizations is emitted into lib/l10n/ (real file, not a
+# synthetic package) so it can be imported directly.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-dir: lib/l10n
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false

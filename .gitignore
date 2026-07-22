@@ -1,0 +1,31 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+# pubspec.lock IS committed (this is an app): it pins the full dependency graph.
+
+# Generated code (regenerated via build_runner / gen-l10n)
+*.g.dart
+lib/l10n/app_localizations*.dart
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Secrets / local env
+*.env
+.env*
+supabase/.env
+
+# OS
+.DS_Store
+
+# Native build artifacts (present after `flutter create .`)
+windows/flutter/ephemeral/
+android/.gradle/
+android/local.properties

@@ -1,0 +1,71 @@
+import 'package:drift/drift.dart';
+
+// THE TWO APPEND-ONLY LEDGERS (CLAUDE.md §4). IMMUTABLE.
+//
+// Never UPDATE, never soft-delete a row here. There is deliberately NO
+// deleted_at and NO updated_at column — a row, once written, is frozen.
+// A mistake is corrected by APPENDING a reversing/adjustment row.
+// Balances are always DERIVED via SUM (see queries/balances.dart), never stored.
+//
+// Immutability is also enforced server-side: these tables get only INSERT+SELECT
+// RLS policies in Postgres (see supabase/migrations), so UPDATE/DELETE are denied.
+
+/// Khata (credit) ledger. Customer outstanding = Σ debit − Σ credit.
+class LedgerEntries extends Table {
+  @override
+  String get tableName => 'ledger_entries';
+
+  TextColumn get id => text()();
+  TextColumn get storeId => text().named('store_id')();
+  TextColumn get customerId => text().named('customer_id')();
+
+  TextColumn get entryDate => text().named('entry_date')();
+
+  /// 'debit' (credit sale), 'credit' (payment), 'opening' (opening balance,
+  /// modelled as debit-sign per §5), 'adjustment' (manual reversal/correction).
+  TextColumn get type => text()();
+
+  /// Signed amount in paise: positive increases what the customer owes (debit /
+  /// opening), negative decreases it (credit / payment). Storing the sign
+  /// explicitly keeps `Σ amount == outstanding` a single clean sum.
+  IntColumn get amountPaise => integer().named('amount_paise')();
+
+  /// What produced this entry: 'sale' | 'payment' | 'manual' | 'opening'.
+  TextColumn get sourceType => text().named('source_type')();
+  TextColumn get sourceId => text().named('source_id').nullable()();
+  TextColumn get note => text().nullable()();
+
+  /// Write timestamp only. No updated_at: rows are immutable.
+  TextColumn get createdAt => text().named('created_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Inventory / FCO stock ledger. Stock on hand = Σ qty_delta_milli.
+class StockMovements extends Table {
+  @override
+  String get tableName => 'stock_movements';
+
+  TextColumn get id => text()();
+  TextColumn get storeId => text().named('store_id')();
+  TextColumn get productId => text().named('product_id')();
+  TextColumn get batchId => text().named('batch_id').nullable()();
+
+  TextColumn get movementDate => text().named('movement_date')();
+
+  /// 'purchase_in' | 'sale_out' | 'adjustment' | 'write_off'.
+  TextColumn get type => text()();
+
+  /// Signed change in base-unit milli: positive = stock in, negative = stock out.
+  IntColumn get qtyDeltaMilli => integer().named('qty_delta_milli')();
+
+  TextColumn get sourceType => text().named('source_type')();
+  TextColumn get sourceId => text().named('source_id').nullable()();
+  TextColumn get note => text().nullable()();
+
+  TextColumn get createdAt => text().named('created_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
