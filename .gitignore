@@ -12,6 +12,11 @@ build/
 *.g.dart
 lib/l10n/app_localizations*.dart
 
+# Dev-only local UI-preview scaffolding — writes FAKE demo data and must NEVER be
+# committed or reach production paths. Kept local; recreate per docs/SETUP.md.
+/lib/main_dev.dart
+/lib/dev/
+
 # IDE
 .idea/
 *.iml

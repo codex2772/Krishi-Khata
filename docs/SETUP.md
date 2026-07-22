@@ -64,6 +64,30 @@ flutter test integration_test/sync_smoke_test.dart \
 It inserts a row locally and asserts it reaches Postgres, then inserts one in
 Postgres and asserts it reaches the device. Without the defines it **skips**.
 
+## Local UI preview in a browser (no Windows / no PowerSync)
+
+For a quick **UX-only** look at the screens on any machine (e.g. a Mac without the
+native toolchain), run the app as a Flutter **web** target against a local
+WebAssembly-SQLite DB with seeded demo data:
+
+```
+flutter run --release -d web-server --web-port=8080 -t lib/main_dev.dart
+```
+Then open **http://localhost:8080** in Chrome.
+
+- Use **`--release`**. The debug web build's DDC module loader stalls before the
+  app starts (hundreds of module scripts over the dev server); release compiles a
+  single bundle that loads reliably.
+- `lib/main_dev.dart`, `lib/dev/web_database.dart`, `lib/dev/demo_seed.dart` are
+  **DEV-ONLY and gitignored** (they write fake demo data). They live only in the
+  working tree — a fresh clone won't have them; recreate them to preview.
+- The `web/` target and its `web/sqlite3.wasm` + `web/drift_worker.js` assets are
+  committed (a real platform target). The WASM assets come from the drift release
+  (`github.com/simolus3/drift/releases/latest/download/{sqlite3.wasm,drift_worker.js}`).
+- This proves **nothing** about the Windows build or the PowerSync ⇄ Supabase
+  sync — it is macOS/Chrome + a local WASM DB, rendering only. Thermal print and
+  the barcode-wedge are native hardware; WhatsApp is a deep-link preview.
+
 ## Keeping the schema in three places consistent
 When you add/rename a column you must edit **all three**:
 1. `lib/data/local/tables/*.dart` (Drift typed layer)
