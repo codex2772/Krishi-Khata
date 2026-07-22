@@ -212,8 +212,11 @@ class BillingService {
       throw ArgumentError('A credit PoS capture needs a customer.');
     }
 
-    final invoiceNo = await (await _invoiceService()).next();
     final saleId = Ids.newId();
+    // Do NOT draw from the Bill-of-Supply invoice counter for a PoS capture: that
+    // series must stay gap-free. Tag the row with a clearly non-BoS marker; the
+    // govt PoS number lives in pos_txn_id.
+    final invoiceNo = posCaptureInvoiceNo(saleId);
     final date = saleDate ?? todayDate();
     final amountPaid = onCredit ? 0 : amountPaise;
     final creditPaise = onCredit ? amountPaise : 0;

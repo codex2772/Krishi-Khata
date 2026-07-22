@@ -45,3 +45,22 @@ class LedgerSource {
   static const manual = 'manual';
   static const opening = 'opening';
 }
+
+/// Subsidised-fertiliser PoS capture markers.
+class PosCapture {
+  const PosCapture._();
+
+  /// Prefix that marks a `sales.invoice_no` as a PoS capture, NOT a Bill of
+  /// Supply. It is deliberately distinct from the BoS pattern
+  /// `<prefix>-<device>-<seq>`.
+  static const markerPrefix = 'POS';
+}
+
+/// The `sales.invoice_no` value for a subsidised PoS capture.
+///
+/// A PoS capture must NOT draw from the Bill-of-Supply invoice counter — that
+/// series is the shop's own document series and must stay gap-free. The govt PoS
+/// already documented the sale (its number is `pos_txn_id`), so the row is tagged
+/// with a marker derived from the unique sale id rather than a BoS sequence.
+String posCaptureInvoiceNo(String saleId) =>
+    '${PosCapture.markerPrefix}-${saleId.substring(0, 8).toUpperCase()}';

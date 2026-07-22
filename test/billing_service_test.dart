@@ -250,6 +250,52 @@ void main() {
     expect(last!.endsWith('00005'), isTrue);
   });
 
+  test('PoS captures do NOT consume BoS invoice numbers; series stays gap-free',
+      () async {
+    final s = await seedStocked(subsidized: true);
+    final bos = RegExp(r'^INV-[0-9A-Z]{4}-\d{5}$');
+
+    Future<String> normalSale() async => (await h.billing.recordSale(SaleRequest(
+          paymentType: PaymentType.cash,
+          amountPaidPaise: 120000,
+          lines: [line(s.productId, s.batchId)],
+        )))
+        .invoiceNo;
+
+    Future<String> posCapture() async =>
+        (await h.billing.recordSubsidizedPosSale(
+          productId: s.productId,
+          batchId: s.batchId,
+          qtyMilli: 5000,
+          amountPaise: 135000,
+          posTxnId: 'POS-TXN',
+          onCredit: false,
+        ))
+            .invoiceNo;
+
+    // Interleave: sale, capture, sale, capture, sale.
+    final n1 = await normalSale();
+    final c1 = await posCapture();
+    final n2 = await normalSale();
+    final c2 = await posCapture();
+    final n3 = await normalSale();
+
+    // The Bill-of-Supply series is consecutive with no gap eaten by the captures.
+    expect(bos.hasMatch(n1), isTrue);
+    expect(n1.endsWith('00001'), isTrue);
+    expect(n2.endsWith('00002'), isTrue);
+    expect(n3.endsWith('00003'), isTrue);
+    String device(String no) => no.split('-')[1];
+    expect(device(n1), device(n2));
+    expect(device(n2), device(n3));
+
+    // Captures carry a clearly non-BoS marker instead.
+    for (final c in [c1, c2]) {
+      expect(c.startsWith('POS-'), isTrue);
+      expect(bos.hasMatch(c), isFalse);
+    }
+  });
+
   test('a credit/split sale without a customer is rejected', () async {
     final s = await seedStocked();
     await expectLater(
