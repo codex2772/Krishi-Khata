@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 abstract final class AppFonts {
   /// Bundled UI family, or `null` to use the platform default. Devanagari still
   /// resolves through [fallback] either way.
-  static const String? primary = null;
+  static const String? primary = 'Noto Sans';
 
   /// Devanagari-capable faces, best-first per platform.
   static const List<String> fallback = <String>[

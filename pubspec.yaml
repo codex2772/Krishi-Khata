@@ -55,28 +55,25 @@ flutter:
   uses-material-design: true
 
   # Bundled UI font — Noto Sans + Noto Sans Devanagari (OFL). Devanagari is a
-  # launch requirement (Hindi). The design system (lib/ui/theme) is already
-  # wired for this family; to activate, drop the .ttf files into assets/fonts/
-  # (see assets/fonts/README.md), uncomment this block, and set
-  # AppFonts.primary = 'Noto Sans'. Left commented so `pub get`/build don't fail
-  # on the missing binaries until they're added.
-  #
-  # fonts:
-  #   - family: Noto Sans
-  #     fonts:
-  #       - asset: assets/fonts/NotoSans-Regular.ttf
-  #       - asset: assets/fonts/NotoSans-Medium.ttf
-  #         weight: 500
-  #       - asset: assets/fonts/NotoSans-SemiBold.ttf
-  #         weight: 600
-  #       - asset: assets/fonts/NotoSans-Bold.ttf
-  #         weight: 700
-  #   - family: Noto Sans Devanagari
-  #     fonts:
-  #       - asset: assets/fonts/NotoSansDevanagari-Regular.ttf
-  #       - asset: assets/fonts/NotoSansDevanagari-Medium.ttf
-  #         weight: 500
-  #       - asset: assets/fonts/NotoSansDevanagari-SemiBold.ttf
-  #         weight: 600
-  #       - asset: assets/fonts/NotoSansDevanagari-Bold.ttf
-  #         weight: 700
+  # launch requirement (Hindi). The design system (lib/ui/theme) reads this via
+  # AppFonts.primary = 'Noto Sans' with 'Noto Sans Devanagari' as the fallback
+  # for Hindi glyphs. TTFs live in assets/fonts/ (see assets/fonts/README.md).
+  fonts:
+    - family: Noto Sans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+        - asset: assets/fonts/NotoSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700
+    - family: Noto Sans Devanagari
+      fonts:
+        - asset: assets/fonts/NotoSansDevanagari-Regular.ttf
+        - asset: assets/fonts/NotoSansDevanagari-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansDevanagari-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansDevanagari-Bold.ttf
+          weight: 700
