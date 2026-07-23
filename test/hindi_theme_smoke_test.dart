@@ -55,7 +55,9 @@ void main() {
         wrapScreen(h, const InventoryScreen(), locale: hi, theme: AppTheme.light()));
     await tester.pumpAndSettle();
 
-    expect(find.text('स्टॉक'), findsOneWidget); // inventoryTitle
+    // 'स्टॉक' is both the screen title (Inventory) and the Stock column header,
+    // so scope the assertion to the app bar.
+    expect(find.widgetWithText(AppBar, 'स्टॉक'), findsOneWidget); // inventoryTitle
     expect(find.text('यूरिया ४५ किग्रा'), findsOneWidget); // Hindi product name
     expect(tester.takeException(), isNull); // no RenderFlex overflow
     await h.close();

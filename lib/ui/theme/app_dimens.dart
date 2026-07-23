@@ -28,9 +28,13 @@ abstract final class AppDimens {
   static const BorderRadius pillRadius = BorderRadius.all(Radius.circular(radiusS));
 
   // Dense control heights.
-  static const double appBarHeight = 52;
+  static const double appBarHeight = 46;
   static const double rowMinHeight = 44;
-  static const double controlHeight = 40;
+  static const double controlHeight = 38;
+
+  // Data-grid rhythm (matches the HTML visual target).
+  static const double gridHeaderHeight = 26;
+  static const double gridRowHeight = 44;
 
   // A focus ring that's actually visible when tabbing (keyboard-first tool).
   static const double focusRingWidth = 2;

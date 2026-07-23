@@ -100,7 +100,8 @@ abstract final class AppTheme {
       // Compact everything — this is a spreadsheet-grade tool.
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      splashFactory: InkSparkle.splashFactory,
+      // Flat, immediate, spreadsheet feel — no Material ripple.
+      splashFactory: NoSplash.splashFactory,
       dividerColor: scheme.outlineVariant,
       extensions: <ThemeExtension<dynamic>>[khata],
 
@@ -113,10 +114,11 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         toolbarHeight: AppDimens.appBarHeight,
         centerTitle: false,
-        titleTextStyle: text.titleLarge?.copyWith(color: khata.onBrandHeader),
+        titleTextStyle: text.titleMedium?.copyWith(
+            color: khata.onBrandHeader, fontWeight: FontWeight.w700, fontSize: 15.5),
         titleSpacing: AppDimens.m,
-        iconTheme: IconThemeData(color: khata.onBrandHeader, size: 20),
-        actionsIconTheme: IconThemeData(color: khata.onBrandHeader, size: 20),
+        iconTheme: IconThemeData(color: khata.onBrandHeader, size: 19),
+        actionsIconTheme: IconThemeData(color: khata.onBrandHeader, size: 19),
       ),
 
       cardTheme: CardThemeData(
@@ -169,6 +171,8 @@ abstract final class AppTheme {
           minimumSize: const Size(0, AppDimens.controlHeight),
           padding: const EdgeInsets.symmetric(horizontal: AppDimens.l),
           textStyle: text.labelLarge,
+          elevation: 0,
+          shadowColor: Colors.transparent,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(AppDimens.radiusS)),
           ),

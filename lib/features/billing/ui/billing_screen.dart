@@ -10,6 +10,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
 import '../../../ui/theme/khata_colors.dart';
 import '../../../ui/widgets/amount_text.dart';
+import '../../../ui/widgets/grid.dart';
 import '../../../ui/widgets/key_hint.dart';
 import '../data/batch_repository.dart';
 import '../data/billing_service.dart';
@@ -374,14 +375,12 @@ class _BillingScreenState extends State<BillingScreen> {
                   onSubmitted: _addByCode,
                 ),
               ),
-              if (_lines.isNotEmpty) _CartHeader(l10n: l10n),
+              if (_lines.isNotEmpty) const _CartHeader(),
               Expanded(
                 child: _lines.isEmpty
                     ? _EmptyCart(l10n: l10n)
-                    : ListView.separated(
+                    : ListView.builder(
                         itemCount: _lines.length,
-                        separatorBuilder: (_, __) =>
-                            const Divider(height: 1, indent: AppDimens.m),
                         itemBuilder: (context, i) => _CartLineTile(
                           line: _lines[i],
                           unitLabel: _lines[i].product.unit,
@@ -436,32 +435,26 @@ class _EmptyCart extends StatelessWidget {
   }
 }
 
-/// Column header for the cart, so the qty / rate / amount columns read as a
-/// table rather than a stack of tiles.
+// Cart column widths — shared by the header and every row so they align.
+const double _kQtyW = 58;
+const double _kRateW = 84;
+const double _kAmtW = 96;
+const double _kXW = 28;
+
+/// Column header for the cart: the qty / rate / amount columns read as a grid.
 class _CartHeader extends StatelessWidget {
-  const _CartHeader({required this.l10n});
-  final AppLocalizations l10n;
+  const _CartHeader();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = theme.textTheme.labelMedium;
-    return Container(
-      color: theme.colorScheme.surfaceContainer,
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppDimens.m, vertical: AppDimens.xs),
-      child: Row(
-        children: [
-          SizedBox(width: 66, child: Text(l10n.qtyHeader, style: style)),
-          const SizedBox(width: AppDimens.s),
-          SizedBox(width: 96, child: Text(l10n.rateHeader, style: style)),
-          const SizedBox(width: AppDimens.s),
-          Expanded(child: Text(l10n.itemHeader, style: style)),
-          Text(l10n.amountHeader, style: style),
-          const SizedBox(width: 32),
-        ],
-      ),
-    );
+    final l10n = AppLocalizations.of(context);
+    return KGridHeader(cells: [
+      KHeaderCell(l10n.qtyHeader, width: _kQtyW, align: TextAlign.right),
+      KHeaderCell(l10n.rateHeader, width: _kRateW, align: TextAlign.right),
+      KHeaderCell(l10n.itemHeader),
+      KHeaderCell(l10n.amountHeader, width: _kAmtW, align: TextAlign.right),
+      const KHeaderCell('', width: _kXW),
+    ]);
   }
 }
 
@@ -487,109 +480,85 @@ class _CartLineTile extends StatelessWidget {
     final amount = line.qtyMilli > 0 && line.ratePaise > 0
         ? lineAmountPaise(Quantity(line.qtyMilli), line.ratePaise)
         : 0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppDimens.m, vertical: AppDimens.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Qty — editable, unit suffix, compact.
-          SizedBox(
-            width: 66,
-            child: TextField(
-              controller: line.qty,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.right,
-              style: theme.textTheme.bodyMedium,
-              decoration: InputDecoration(
-                isDense: true,
-                suffixText: unitLabel,
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppDimens.s, vertical: AppDimens.s),
-              ),
-              onChanged: (_) => onChanged(),
+
+    Widget field(TextEditingController c, {String? prefix, String? suffix}) =>
+        SizedBox(
+          height: 30,
+          child: TextField(
+            controller: c,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.right,
+            style: theme.textTheme.bodyMedium,
+            decoration: InputDecoration(
+              isDense: true,
+              prefixText: prefix,
+              suffixText: suffix,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
             ),
+            onChanged: (_) => onChanged(),
           ),
-          const SizedBox(width: AppDimens.s),
-          // Rate — editable.
-          SizedBox(
-            width: 96,
-            child: TextField(
-              controller: line.rate,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.right,
-              style: theme.textTheme.bodyMedium,
-              decoration: const InputDecoration(
-                isDense: true,
-                prefixText: '₹',
-                contentPadding: EdgeInsets.symmetric(
-                    horizontal: AppDimens.s, vertical: AppDimens.s),
-              ),
-              onChanged: (_) => onChanged(),
-            ),
-          ),
-          const SizedBox(width: AppDimens.s),
-          // Item name + (optional) batch picker stacked, so the row stays short.
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: AppDimens.s),
-                  child: Text(line.product.name,
-                      style: theme.textTheme.titleSmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                ),
-                if (line.batches.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: DropdownButtonFormField<BatchStock>(
-                      initialValue: line.batch,
-                      isDense: true,
-                      isExpanded: true,
-                      style: theme.textTheme.bodySmall,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        filled: false,
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      icon: const Icon(Icons.arrow_drop_down, size: 18),
-                      items: [
-                        for (final b in line.batches)
-                          DropdownMenuItem(
-                            value: b,
-                            child: Text(
-                              '${l10n.batchLabel} ${b.batch.batchNumber}'
-                              '${b.hasStock ? '' : ' · ${l10n.batchNoStock}'}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: onBatch,
-                    ),
+        );
+
+    return KGridRow(children: [
+      kCell(field(line.qty, suffix: unitLabel), width: _kQtyW),
+      kCell(field(line.rate, prefix: '₹'), width: _kRateW),
+      kCell(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(line.product.name,
+                style: theme.textTheme.titleSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
+            if (line.batches.isNotEmpty)
+              SizedBox(
+                height: 18,
+                child: DropdownButtonFormField<BatchStock>(
+                  initialValue: line.batch,
+                  isDense: true,
+                  isExpanded: true,
+                  style: theme.textTheme.bodySmall,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppDimens.s),
-          Padding(
-            padding: const EdgeInsets.only(top: AppDimens.s),
-            child: SizedBox(
-              width: 92,
-              child: AmountText(Money(amount), style: theme.textTheme.titleSmall),
-            ),
-          ),
-          IconButton(
-            tooltip: l10n.removeLine,
-            icon: const Icon(Icons.close, size: 18),
-            visualDensity: VisualDensity.compact,
-            onPressed: onRemove,
-          ),
-        ],
+                  icon: const Icon(Icons.arrow_drop_down, size: 16),
+                  items: [
+                    for (final b in line.batches)
+                      DropdownMenuItem(
+                        value: b,
+                        child: Text(
+                          '${l10n.batchLabel} ${b.batch.batchNumber}'
+                          '${b.hasStock ? '' : ' · ${l10n.batchNoStock}'}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: onBatch,
+                ),
+              ),
+          ],
+        ),
       ),
-    );
+      kCell(
+        AmountText(Money(amount),
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+        width: _kAmtW,
+        align: Alignment.centerRight,
+      ),
+      SizedBox(
+        width: _kXW,
+        child: InkWell(
+          onTap: onRemove,
+          child: Icon(Icons.close,
+              size: 16, color: theme.colorScheme.onSurfaceVariant),
+        ),
+      ),
+    ]);
   }
 }
 

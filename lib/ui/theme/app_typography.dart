@@ -15,7 +15,9 @@ import 'package:flutter/material.dart';
 /// line-heights) is already wired and needs no change.
 abstract final class AppFonts {
   /// Bundled UI family, or `null` to use the platform default. Devanagari still
-  /// resolves through [fallback] either way.
+  /// resolves through [fallback] either way. (Kept nullable by design — the app
+  /// must build with no bundled font.)
+  // ignore: unnecessary_nullable_for_final_variable_declarations
   static const String? primary = 'Noto Sans';
 
   /// Devanagari-capable faces, best-first per platform.

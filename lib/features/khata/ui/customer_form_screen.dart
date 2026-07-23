@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../../data/local/database.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
 import '../../billing/data/customer_repository.dart';
 
 /// Create or edit a customer (farmer). Kept minimal and keyboard-first: name is
@@ -77,7 +78,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(
+              AppDimens.l, AppDimens.m, AppDimens.l, AppDimens.l),
           children: [
             TextFormField(
               key: const Key('customer-name'),
@@ -88,25 +90,31 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? l10n.requiredField : null,
             ),
+            const SizedBox(height: AppDimens.s),
             TextFormField(
               key: const Key('customer-phone'),
               controller: _phone,
               keyboardType: TextInputType.phone,
               decoration: InputDecoration(labelText: l10n.fieldCustomerPhone),
             ),
+            const SizedBox(height: AppDimens.s),
             TextFormField(
               controller: _village,
               decoration: InputDecoration(labelText: l10n.fieldCustomerVillage),
             ),
+            const SizedBox(height: AppDimens.s),
             TextFormField(
               controller: _notes,
               decoration: InputDecoration(labelText: l10n.fieldNotes),
             ),
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const Key('save-customer'),
-              onPressed: _save,
-              child: Text(l10n.save),
+            const SizedBox(height: AppDimens.l),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: const Key('save-customer'),
+                onPressed: _save,
+                child: Text(l10n.save),
+              ),
             ),
           ],
         ),

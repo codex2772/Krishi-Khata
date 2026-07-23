@@ -10,6 +10,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
 import '../../../ui/theme/khata_colors.dart';
 import '../../../ui/widgets/amount_text.dart';
+import '../../../ui/widgets/grid.dart';
 import '../../billing/domain/billing.dart';
 import '../../billing/output/whatsapp_share.dart';
 import '../data/ledger_repository.dart';
@@ -54,9 +55,7 @@ class CustomerStatementScreen extends StatelessWidget {
       body: Column(
         children: [
           _OutstandingHeader(customer: customer),
-          const Divider(height: 1),
           _LedgerColumnHeader(l10n: l10n),
-          const Divider(height: 1),
           Expanded(
             child: StreamBuilder<List<StatementRow>>(
               stream: scope.ledger.watchStatement(customer.id),
@@ -69,10 +68,8 @@ class CustomerStatementScreen extends StatelessWidget {
                 if (rows.isEmpty) {
                   return Center(child: Text(l10n.statementEmpty));
                 }
-                return ListView.separated(
+                return ListView.builder(
                   itemCount: rows.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(height: 1, indent: AppDimens.m),
                   itemBuilder: (context, i) => _StatementTile(
                     row: rows[i],
                     onReverse: () => _confirmReverse(context, rows[i]),
@@ -83,16 +80,7 @@ class CustomerStatementScreen extends StatelessWidget {
           ),
         ],
       ),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(12),
-        child: FilledButton.icon(
-          key: const Key('open-record-payment'),
-          icon: const Icon(Icons.payments_outlined),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => RecordPaymentScreen(customer: customer))),
-          label: Text(l10n.recordPayment),
-        ),
-      ),
+      bottomNavigationBar: _RecordPaymentBar(customer: customer, l10n: l10n),
     );
   }
 
@@ -243,6 +231,11 @@ class _OutstandingHeader extends StatelessWidget {
   }
 }
 
+// Ledger column widths — shared by header and rows.
+const double _kMarkW = 28;
+const double _kMoveW = 92;
+const double _kBalW = 104;
+
 /// The bahi-khata column titles — Particulars · Amount · Balance — so the
 /// running ledger reads like the page a shopkeeper turns around to a farmer.
 class _LedgerColumnHeader extends StatelessWidget {
@@ -251,27 +244,13 @@ class _LedgerColumnHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = theme.textTheme.labelSmall;
-    return Container(
-      color: theme.colorScheme.surfaceContainer,
-      padding: const EdgeInsets.fromLTRB(
-          40, AppDimens.xs, AppDimens.m, AppDimens.xs),
-      child: Row(
-        children: [
-          Expanded(child: Text(l10n.itemHeader, style: style)),
-          SizedBox(
-              width: 92,
-              child: Text(l10n.amountHeader,
-                  style: style, textAlign: TextAlign.right)),
-          const SizedBox(width: AppDimens.m),
-          SizedBox(
-              width: 104,
-              child: Text(l10n.runningBalanceLabel,
-                  style: style, textAlign: TextAlign.right)),
-        ],
-      ),
-    );
+    return KGridHeader(cells: [
+      const KHeaderCell('', width: _kMarkW),
+      KHeaderCell(l10n.itemHeader),
+      KHeaderCell(l10n.amountHeader, width: _kMoveW, align: TextAlign.right),
+      KHeaderCell(l10n.runningBalanceLabel,
+          width: _kBalW, align: TextAlign.right, rule: true),
+    ]);
   }
 }
 
@@ -292,59 +271,93 @@ class _StatementTile extends StatelessWidget {
         ? khata.owed
         : (bal < 0 ? khata.received : theme.colorScheme.onSurfaceVariant);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppDimens.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Leading 40px: a mistaken charge is corrected by a reversing entry,
-          // never an edit — so charges carry an undo; credits carry a marker.
-          SizedBox(
-            width: 40,
-            child: isCharge
-                ? IconButton(
-                    tooltip: l10n.reverseEntry,
-                    icon: const Icon(Icons.undo, size: 18),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onReverse,
-                  )
-                : Icon(Icons.south_west, size: 16, color: khata.received),
+    // A mistaken charge is corrected by a reversing entry, never an edit — so
+    // charges carry an undo; credits carry a quiet inflow marker.
+    final marker = SizedBox(
+      width: _kMarkW,
+      child: isCharge
+          ? IconButton(
+              tooltip: l10n.reverseEntry,
+              icon: const Icon(Icons.undo, size: 15),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+              visualDensity: VisualDensity.compact,
+              color: theme.colorScheme.onSurfaceVariant,
+              onPressed: onReverse,
+            )
+          : Icon(Icons.south_west, size: 14, color: khata.received),
+    );
+
+    return KGridRow(
+      minHeight: 46,
+      children: [
+        marker,
+        kCell(
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_entryLabel(l10n, e), style: theme.textTheme.titleSmall),
+              Text(
+                [e.entryDate, if ((e.note ?? '').isNotEmpty) e.note!]
+                    .join('  ·  '),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
           ),
-          // Particulars.
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_entryLabel(l10n, e), style: theme.textTheme.titleSmall),
-                Text(
-                  [e.entryDate, if ((e.note ?? '').isNotEmpty) e.note!]
-                      .join('  ·  '),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-            ),
+        ),
+        kCell(
+          AmountText(
+            Money(e.amountPaise),
+            tone: isCharge ? AmountTone.owed : AmountTone.received,
+            showSign: true,
+            style: theme.textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w600),
           ),
-          // Signed movement (owed = +, received = −).
-          SizedBox(
-            width: 92,
-            child: AmountText(
-              Money(e.amountPaise),
-              tone: isCharge ? AmountTone.owed : AmountTone.received,
-              showSign: true,
-              style: theme.textTheme.titleSmall,
-            ),
+          width: _kMoveW,
+          align: Alignment.centerRight,
+        ),
+        // Running balance — the unmissable column, set off by a column rule.
+        kCell(
+          AmountText(
+            Money(bal),
+            style: theme.textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700, color: balColor),
           ),
-          const SizedBox(width: AppDimens.m),
-          // Running balance — the unmissable column.
-          SizedBox(
-            width: 104,
-            child: AmountText(
-              Money(bal),
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w700, color: balColor),
-            ),
-          ),
-        ],
+          width: _kBalW,
+          align: Alignment.centerRight,
+          rule: true,
+        ),
+      ],
+    );
+  }
+}
+
+/// Flat, hairline-topped action bar for recording a payment — matches the
+/// spreadsheet register (no floating card, no elevation).
+class _RecordPaymentBar extends StatelessWidget {
+  const _RecordPaymentBar({required this.customer, required this.l10n});
+  final Customer customer;
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        border: Border(top: BorderSide(color: theme.colorScheme.outline)),
+      ),
+      padding: const EdgeInsets.all(AppDimens.m),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: const Key('open-record-payment'),
+          icon: const Icon(Icons.payments_outlined, size: 18),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => RecordPaymentScreen(customer: customer))),
+          label: Text(l10n.recordPayment),
+        ),
       ),
     );
   }

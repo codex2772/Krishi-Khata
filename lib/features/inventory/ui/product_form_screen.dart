@@ -7,6 +7,7 @@ import '../../../core/money/money.dart';
 import '../../../core/money/quantity.dart';
 import '../../../data/local/database.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
 import '../data/product_repository.dart';
 import '../domain/inventory.dart';
 
@@ -158,7 +159,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(
+              AppDimens.l, AppDimens.m, AppDimens.l, AppDimens.l),
           children: [
             TextFormField(
               controller: _name,
@@ -169,10 +171,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? l10n.requiredField : null,
             ),
+            const SizedBox(height: AppDimens.s),
             TextFormField(
               controller: _nameHi,
               decoration: InputDecoration(labelText: l10n.fieldNameHi),
             ),
+            const SizedBox(height: AppDimens.s),
             DropdownButtonFormField<String>(
               initialValue: _category,
               decoration: InputDecoration(labelText: l10n.fieldCategory),
@@ -182,6 +186,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               ],
               onChanged: (v) => setState(() => _category = v ?? _category),
             ),
+            const SizedBox(height: AppDimens.s),
             Row(children: [
               Expanded(
                 child: TextFormField(
@@ -191,7 +196,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   validator: _validatePercent(l10n),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppDimens.m),
               Expanded(
                 child: DropdownButtonFormField<String>(
                   initialValue: _unit,
@@ -204,14 +209,23 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 ),
               ),
             ]),
-            TextFormField(
-              controller: _hsn,
-              decoration: InputDecoration(labelText: l10n.fieldHsn),
-            ),
-            TextFormField(
-              controller: _barcode,
-              decoration: InputDecoration(labelText: l10n.fieldBarcode),
-            ),
+            const SizedBox(height: AppDimens.s),
+            Row(children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _hsn,
+                  decoration: InputDecoration(labelText: l10n.fieldHsn),
+                ),
+              ),
+              const SizedBox(width: AppDimens.m),
+              Expanded(
+                child: TextFormField(
+                  controller: _barcode,
+                  decoration: InputDecoration(labelText: l10n.fieldBarcode),
+                ),
+              ),
+            ]),
+            const SizedBox(height: AppDimens.s),
             Row(children: [
               Expanded(
                 child: TextFormField(
@@ -221,7 +235,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   validator: _validateRupeesOptional(l10n),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppDimens.m),
               Expanded(
                 child: TextFormField(
                   controller: _salePrice,
@@ -231,6 +245,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 ),
               ),
             ]),
+            const SizedBox(height: AppDimens.s),
             Row(children: [
               Expanded(
                 child: TextFormField(
@@ -240,7 +255,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   validator: _validateQtyOptional(l10n),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppDimens.m),
               Expanded(
                 child: TextFormField(
                   controller: _reorder,
@@ -250,20 +265,36 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 ),
               ),
             ]),
-            SwitchListTile(
-              value: _requiresLicense,
-              onChanged: (v) => setState(() => _requiresLicense = v),
-              title: Text(l10n.fieldRequiresPesticideLicense),
+            const SizedBox(height: AppDimens.m),
+            // Flags grouped in one hairline-bordered block — no chunky tiles.
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                borderRadius: AppDimens.cardRadius,
+              ),
+              child: Column(
+                children: [
+                  _SwitchRow(
+                    label: l10n.fieldRequiresPesticideLicense,
+                    value: _requiresLicense,
+                    onChanged: (v) => setState(() => _requiresLicense = v),
+                  ),
+                  Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
+                  _SwitchRow(
+                    label: l10n.fieldIsSubsidized,
+                    value: _subsidized,
+                    onChanged: (v) => setState(() => _subsidized = v),
+                  ),
+                ],
+              ),
             ),
-            SwitchListTile(
-              value: _subsidized,
-              onChanged: (v) => setState(() => _subsidized = v),
-              title: Text(l10n.fieldIsSubsidized),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => _save(addAnother: false),
-              child: Text(l10n.save),
+            const SizedBox(height: AppDimens.m),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => _save(addAnother: false),
+                child: Text(l10n.save),
+              ),
             ),
             if (!_isEdit)
               TextButton(
@@ -305,6 +336,33 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           return l10n.requiredField;
         }
       };
+}
+
+/// A compact label + switch row (~40px), for grouping product flags without a
+/// chunky SwitchListTile.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow(
+      {required this.label, required this.value, required this.onChanged});
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppDimens.m, AppDimens.xs, AppDimens.s, AppDimens.xs),
+        child: Row(
+          children: [
+            Expanded(
+                child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
+            Switch(value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 String _categoryLabel(AppLocalizations l10n, String category) {

@@ -9,6 +9,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
 import '../../../ui/theme/app_typography.dart';
 import '../../../ui/theme/khata_colors.dart';
+import '../../../ui/widgets/grid.dart';
 import '../../../ui/widgets/status_pill.dart';
 import '../domain/inventory.dart';
 import '../data/stock_service.dart';
@@ -100,16 +101,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(
+                AppDimens.m, AppDimens.m, AppDimens.m, AppDimens.s),
             child: TextField(
               controller: _search,
               focusNode: _searchFocus,
               autofocus: true,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search, size: 18),
                 hintText: l10n.searchOrScanHint,
-                border: const OutlineInputBorder(),
               ),
               onChanged: (v) => setState(() => _query = v),
               onSubmitted: _onSubmitted,
@@ -127,11 +128,22 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 if (rows.isEmpty) {
                   return Center(child: Text(l10n.noProducts));
                 }
-                return ListView.separated(
-                  itemCount: rows.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, i) =>
-                      _InventoryTile(row: rows[i], onEdit: _push),
+                return Column(
+                  children: [
+                    KGridHeader(cells: [
+                      const KHeaderCell('', width: 40),
+                      KHeaderCell(l10n.itemHeader),
+                      KHeaderCell(l10n.stockLabel,
+                          width: 128, align: TextAlign.right),
+                    ]),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: rows.length,
+                        itemBuilder: (context, i) =>
+                            _InventoryTile(row: rows[i], onEdit: _push),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -158,42 +170,71 @@ class _InventoryTile extends StatelessWidget {
     // figures keep the digits aligned down the column.
     final stockText = '${Quantity(row.stockMilli).format()} ${p.unit}';
 
-    return ListTile(
-      leading: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainer,
-          borderRadius: AppDimens.pillRadius,
-        ),
-        child: Icon(_categoryIcon(p.category),
-            size: 18, color: theme.colorScheme.onSurfaceVariant),
-      ),
-      title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: p.nameHi == null
-          ? null
-          : Text(p.nameHi!, maxLines: 1, overflow: TextOverflow.ellipsis),
+    return InkWell(
       onTap: () => onEdit(ProductFormScreen(existing: p)),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(stockText,
-              key: const Key('stock-value'),
-              style: AppTypography.numeric(theme.textTheme.titleMedium).copyWith(
-                color: row.isLowStock ? khata.lowStock : theme.colorScheme.onSurface,
-              )),
-          if (row.isLowStock) ...[
-            const SizedBox(height: 2),
-            StatusPill(
-              label: l10n.lowStockBadge,
-              icon: Icons.trending_down,
-              foreground: khata.lowStock,
-              background: khata.lowStockContainer,
+      child: KGridRow(children: [
+        // Category marker.
+        SizedBox(
+          width: 40,
+          child: Center(
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainer,
+                borderRadius: AppDimens.pillRadius,
+              ),
+              child: Icon(_categoryIcon(p.category),
+                  size: 17, color: theme.colorScheme.onSurfaceVariant),
             ),
-          ],
-        ],
-      ),
+          ),
+        ),
+        kCell(
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(p.name,
+                  style: theme.textTheme.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+              if (p.nameHi != null)
+                Text(p.nameHi!,
+                    style: theme.textTheme.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+            ],
+          ),
+        ),
+        kCell(
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(stockText,
+                  key: const Key('stock-value'),
+                  style: AppTypography.numeric(theme.textTheme.titleMedium)
+                      .copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: row.isLowStock
+                        ? khata.lowStock
+                        : theme.colorScheme.onSurface,
+                  )),
+              if (row.isLowStock) ...[
+                const SizedBox(height: 2),
+                StatusPill(
+                  label: l10n.lowStockBadge,
+                  icon: Icons.trending_down,
+                  foreground: khata.lowStock,
+                  background: khata.lowStockContainer,
+                ),
+              ],
+            ],
+          ),
+          width: 128,
+          align: Alignment.centerRight,
+        ),
+      ]),
     );
   }
 }
