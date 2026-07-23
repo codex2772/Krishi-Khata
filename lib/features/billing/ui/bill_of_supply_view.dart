@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/quantity.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
+import '../../../ui/widgets/amount_text.dart';
 import '../output/bill_of_supply.dart';
 import '../output/escpos.dart';
 import '../output/whatsapp_share.dart';
@@ -62,14 +64,23 @@ class BillOfSupplyView extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(
-            child: Text(doc.storeName,
-                style: theme.textTheme.titleLarge,
-                textAlign: TextAlign.center),
-          ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Container(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLowest,
+              border: Border.symmetric(
+                  vertical: BorderSide(color: theme.colorScheme.outlineVariant)),
+            ),
+            child: ListView(
+              padding: const EdgeInsets.all(AppDimens.xl),
+              children: [
+                Center(
+                  child: Text(doc.storeName,
+                      style: theme.textTheme.titleLarge,
+                      textAlign: TextAlign.center),
+                ),
           if ((doc.storeAddress ?? '').isNotEmpty)
             Center(child: Text(doc.storeAddress!, textAlign: TextAlign.center)),
           const SizedBox(height: 12),
@@ -108,13 +119,16 @@ class BillOfSupplyView extends StatelessWidget {
           if (doc.balancePaise > 0)
             _total(context, labels.balance, doc.balancePaise,
                 key: const Key('bos-balance')),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            icon: const Icon(Icons.chat_outlined),
-            onPressed: () => _share(context, labels),
-            label: Text(l10n.shareWhatsApp),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  icon: const Icon(Icons.chat_outlined),
+                  onPressed: () => _share(context, labels),
+                  label: Text(l10n.shareWhatsApp),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -195,7 +209,7 @@ Widget _total(BuildContext context, String label, int paise,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: style),
-        Text(Money(paise).format(), style: style),
+        AmountText(Money(paise), style: style),
       ],
     ),
   );
@@ -241,12 +255,10 @@ class _LineRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(flex: 4, child: Text(line.name)),
-          Expanded(flex: 3, child: Text(qtyRate)),
           Expanded(
-            flex: 3,
-            child: Text(Money(line.amountPaise).format(),
-                textAlign: TextAlign.right),
-          ),
+              flex: 3,
+              child: Text(qtyRate, style: Theme.of(context).textTheme.bodySmall)),
+          Expanded(flex: 3, child: AmountText(Money(line.amountPaise))),
         ],
       ),
     );

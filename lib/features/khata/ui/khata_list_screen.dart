@@ -4,6 +4,9 @@ import '../../../app_scope.dart';
 import '../../../core/money/money.dart';
 import '../../../data/local/queries/balances.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
+import '../../../ui/theme/khata_colors.dart';
+import '../../../ui/widgets/amount_text.dart';
 import '../data/khata_repository.dart';
 import 'customer_form_screen.dart';
 import 'customer_statement_screen.dart';
@@ -114,30 +117,59 @@ class _TotalUdhaarBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scope = AppScope.of(context);
+    final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
     return StreamBuilder<int>(
       stream: scope.db.watchTotalOutstandingPaise(storeId),
       builder: (context, snap) {
         final total = snap.data ?? 0;
+        // The shop's whole outstanding, up top, in the owed colour — the first
+        // number a shopkeeper looks for.
         return Container(
           width: double.infinity,
-          margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          margin: const EdgeInsets.fromLTRB(
+              AppDimens.m, AppDimens.xs, AppDimens.m, AppDimens.s),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(12),
+            color: khata.owedContainer,
+            borderRadius: AppDimens.cardRadius,
+            border: Border.all(color: khata.owed.withValues(alpha: 0.25)),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(l10n.totalUdhaar,
-                  style: Theme.of(context).textTheme.titleSmall),
-              Text(
-                Money(total).format(),
-                key: const Key('total-udhaar'),
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold),
+              Container(
+                width: 4,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: khata.owed,
+                  borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(AppDimens.radiusM)),
+                ),
+              ),
+              const SizedBox(width: AppDimens.m),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppDimens.s),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.totalUdhaar.toUpperCase(),
+                          style: theme.textTheme.labelSmall
+                              ?.copyWith(color: khata.onOwedContainer)),
+                      AmountText(
+                        Money(total),
+                        key: const Key('total-udhaar'),
+                        align: TextAlign.left,
+                        style: theme.textTheme.headlineMedium
+                            ?.copyWith(color: khata.owed),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: AppDimens.m),
+                child: Icon(Icons.account_balance_wallet_outlined,
+                    color: khata.owed.withValues(alpha: 0.55), size: 26),
               ),
             ],
           ),
@@ -156,27 +188,46 @@ class _CustomerTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
     final c = row.customer;
     final subtitle = [
       if ((c.village ?? '').isNotEmpty) c.village!,
       if ((c.phone ?? '').isNotEmpty) c.phone!,
-    ].join(' · ');
+    ].join('  ·  ');
+    final initial = c.name.trim().isEmpty ? '?' : c.name.trim()[0].toUpperCase();
 
     return ListTile(
-      title: Text(c.name),
+      leading: CircleAvatar(
+        radius: 16,
+        backgroundColor:
+            row.owes ? khata.owedContainer : theme.colorScheme.surfaceContainer,
+        child: Text(
+          initial,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: row.owes ? khata.onOwedContainer : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
       onTap: onTap,
       trailing: row.owes
-          ? Text(
-              Money(row.outstandingPaise).format(),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.error,
-              ),
+          ? AmountText(
+              Money(row.outstandingPaise),
+              tone: AmountTone.owed,
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             )
-          : Text(l10n.settledLabel,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.outline)),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.check_circle_outline,
+                    size: 15, color: khata.received),
+                const SizedBox(width: 4),
+                Text(l10n.settledLabel,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: khata.received)),
+              ],
+            ),
     );
   }
 }

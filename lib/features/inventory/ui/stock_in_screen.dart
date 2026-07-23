@@ -6,6 +6,10 @@ import '../../../core/money/quantity.dart';
 import '../../../core/money/rounding.dart';
 import '../../../data/local/database.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
+import '../../../ui/theme/khata_colors.dart';
+import '../../../ui/widgets/amount_text.dart';
+import '../../../ui/widgets/status_pill.dart';
 import '../data/stock_service.dart';
 
 /// One entered stock-in line, kept in UI state until saved.
@@ -212,28 +216,106 @@ class _StockInScreenState extends State<StockInScreen> {
           ),
           const Divider(height: 1),
           Expanded(
-            child: ListView(
-              children: [
-                for (final l in _lines)
-                  ListTile(
-                    dense: true,
-                    title: Text('${l.product.name}  ·  ${l.batchNumber}'),
-                    subtitle: Text(
-                        '${Quantity(l.qtyMilli).format()} ${l.product.unit} @ ${Money(l.pricePaise).format()}'),
+            child: _lines.isEmpty
+                ? Center(
+                    child: Text(l10n.noLinesYet,
+                        style: Theme.of(context).textTheme.bodySmall))
+                : ListView.separated(
+                    itemCount: _lines.length,
+                    separatorBuilder: (_, __) =>
+                        const Divider(height: 1, indent: AppDimens.m),
+                    itemBuilder: (context, i) =>
+                        _StockLineTile(line: _lines[i]),
                   ),
-              ],
-            ),
           ),
         ],
       ),
       bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(12),
-        child: FilledButton(
-          key: const Key('save-stock-in'),
-          onPressed: _save,
-          child: Text(l10n.saveStockIn),
+        padding: const EdgeInsets.all(AppDimens.m),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const Key('save-stock-in'),
+            onPressed: _save,
+            icon: const Icon(Icons.check, size: 18),
+            label: Text(l10n.saveStockIn),
+          ),
         ),
       ),
     );
   }
+}
+
+/// A staged stock-in line, with a near-expiry / expired flag when its batch is
+/// dated — near-expiry is a semantic state the shopkeeper should catch on
+/// intake, not at the till.
+class _StockLineTile extends StatelessWidget {
+  const _StockLineTile({required this.line});
+  final _LineDraft line;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
+    final status = _expiryStatus(line.expiryDate);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppDimens.m, vertical: AppDimens.s),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Flexible(
+                    child: Text('${line.product.name}  ·  ${line.batchNumber}',
+                        style: theme.textTheme.titleSmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  ),
+                  if (status != _Expiry.ok) ...[
+                    const SizedBox(width: AppDimens.s),
+                    StatusPill(
+                      label: status == _Expiry.expired
+                          ? l10n.expiredBadge
+                          : l10n.nearExpiryBadge,
+                      foreground: status == _Expiry.expired
+                          ? khata.overdue
+                          : khata.nearExpiry,
+                      background: khata.nearExpiryContainer,
+                    ),
+                  ],
+                ]),
+                const SizedBox(height: 2),
+                Text(
+                  '${Quantity(line.qtyMilli).format()} ${line.product.unit}'
+                  '${line.expiryDate == null ? '' : '  ·  ${l10n.fieldExpiryDate}: ${line.expiryDate}'}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppDimens.s),
+          AmountText(Money(line.pricePaise), style: theme.textTheme.titleSmall),
+        ],
+      ),
+    );
+  }
+}
+
+enum _Expiry { ok, near, expired }
+
+/// Classify an ISO `YYYY-MM-DD` expiry as ok / near (≤120 days) / expired.
+/// Presentation-only — no bearing on the append-only stock movement.
+_Expiry _expiryStatus(String? iso) {
+  if (iso == null) return _Expiry.ok;
+  final date = DateTime.tryParse(iso);
+  if (date == null) return _Expiry.ok;
+  final days = date.difference(DateTime.now()).inDays;
+  if (days < 0) return _Expiry.expired;
+  if (days <= 120) return _Expiry.near;
+  return _Expiry.ok;
 }

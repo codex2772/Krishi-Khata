@@ -171,5 +171,17 @@
   "fieldOpeningAmount": "शुरुआती उधार (₹)",
   "saveOpeningBalances": "शुरुआती बकाया सहेजें",
   "openingBalancesSaved": "शुरुआती बकाया सहेजा गया",
-  "openingNeedsRows": "कम से कम एक किसान जोड़ें।"
+  "openingNeedsRows": "कम से कम एक किसान जोड़ें।",
+
+  "nearExpiryBadge": "जल्द समाप्ति",
+  "expiredBadge": "समाप्त",
+  "advanceLabel": "अग्रिम",
+
+  "kbdAddItem": "आइटम जोड़ें",
+  "kbdSaveBill": "बिल सहेजें",
+  "kbdAddLine": "लाइन जोड़ें",
+  "kbdNextRow": "अगली पंक्ति",
+  "kbdSave": "सहेजें",
+  "kbdSearch": "खोजें",
+  "kbdRecordPayment": "भुगतान दर्ज करें"
 }

@@ -172,5 +172,17 @@
   "fieldOpeningAmount": "Opening udhaar (₹)",
   "saveOpeningBalances": "Save opening balances",
   "openingBalancesSaved": "Opening balances saved",
-  "openingNeedsRows": "Add at least one farmer."
+  "openingNeedsRows": "Add at least one farmer.",
+
+  "nearExpiryBadge": "Near expiry",
+  "expiredBadge": "Expired",
+  "advanceLabel": "Advance",
+
+  "kbdAddItem": "add item",
+  "kbdSaveBill": "save bill",
+  "kbdAddLine": "add line",
+  "kbdNextRow": "next row",
+  "kbdSave": "save",
+  "kbdSearch": "search",
+  "kbdRecordPayment": "record payment"
 }

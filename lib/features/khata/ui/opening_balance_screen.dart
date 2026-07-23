@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../../core/money/money.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
+import '../../../ui/widgets/amount_text.dart';
+import '../../../ui/widgets/key_hint.dart';
 import '../data/ledger_repository.dart';
 
 /// Bulk opening-balance onboarding for a shop starting mid-season: enter each
@@ -133,10 +136,15 @@ class _OpeningBalanceScreenState extends State<OpeningBalanceScreen> {
                   OutlinedButton.icon(
                     key: const Key('opening-add-row'),
                     onPressed: _addRow,
-                    icon: const Icon(Icons.add),
+                    icon: const Icon(Icons.add, size: 18),
                     label: Text(l10n.addRow),
                   ),
                 ]),
+                const SizedBox(height: AppDimens.s),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: KeyHint(keyLabel: 'Enter', action: l10n.kbdNextRow),
+                ),
               ],
             ),
           ),
@@ -153,7 +161,11 @@ class _OpeningBalanceScreenState extends State<OpeningBalanceScreen> {
                         dense: true,
                         title: Text(r.name),
                         subtitle: sub == null ? null : Text(sub),
-                        trailing: Text(Money(r.amountPaise).format()),
+                        trailing: AmountText(
+                          Money(r.amountPaise),
+                          tone: AmountTone.owed,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
                         leading: IconButton(
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () => setState(() => _rows.removeAt(i)),

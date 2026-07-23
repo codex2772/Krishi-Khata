@@ -6,6 +6,11 @@ import '../../../features/billing/ui/billing_screen.dart';
 import '../../../features/billing/ui/subsidized_capture_screen.dart';
 import '../../../features/khata/ui/khata_list_screen.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
+import '../../../ui/theme/app_typography.dart';
+import '../../../ui/theme/khata_colors.dart';
+import '../../../ui/widgets/status_pill.dart';
+import '../domain/inventory.dart';
 import '../data/stock_service.dart';
 import 'opening_stock_screen.dart';
 import 'product_form_screen.dart';
@@ -146,12 +151,28 @@ class _InventoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
     final p = row.product;
+    // Kept as ONE string so the derived-stock column reads as a unit; tabular
+    // figures keep the digits aligned down the column.
     final stockText = '${Quantity(row.stockMilli).format()} ${p.unit}';
 
     return ListTile(
-      title: Text(p.name),
-      subtitle: p.nameHi == null ? null : Text(p.nameHi!),
+      leading: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainer,
+          borderRadius: AppDimens.pillRadius,
+        ),
+        child: Icon(_categoryIcon(p.category),
+            size: 18, color: theme.colorScheme.onSurfaceVariant),
+      ),
+      title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: p.nameHi == null
+          ? null
+          : Text(p.nameHi!, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: () => onEdit(ProductFormScreen(existing: p)),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -159,12 +180,35 @@ class _InventoryTile extends StatelessWidget {
         children: [
           Text(stockText,
               key: const Key('stock-value'),
-              style: Theme.of(context).textTheme.titleMedium),
-          if (row.isLowStock)
-            Text(l10n.lowStockBadge,
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              style: AppTypography.numeric(theme.textTheme.titleMedium).copyWith(
+                color: row.isLowStock ? khata.lowStock : theme.colorScheme.onSurface,
+              )),
+          if (row.isLowStock) ...[
+            const SizedBox(height: 2),
+            StatusPill(
+              label: l10n.lowStockBadge,
+              icon: Icons.trending_down,
+              foreground: khata.lowStock,
+              background: khata.lowStockContainer,
+            ),
+          ],
         ],
       ),
     );
+  }
+}
+
+IconData _categoryIcon(String category) {
+  switch (category) {
+    case ProductCategory.fertilizer:
+      return Icons.grass;
+    case ProductCategory.pesticide:
+      return Icons.pest_control_outlined;
+    case ProductCategory.seed:
+      return Icons.spa_outlined;
+    case ProductCategory.micronutrient:
+      return Icons.science_outlined;
+    default:
+      return Icons.inventory_2_outlined;
   }
 }

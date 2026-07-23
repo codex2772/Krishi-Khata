@@ -7,6 +7,9 @@ import '../../../core/money/money.dart';
 import '../../../data/local/database.dart';
 import '../../../data/local/queries/balances.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
+import '../../../ui/theme/khata_colors.dart';
+import '../../../ui/widgets/amount_text.dart';
 import '../../billing/domain/billing.dart';
 import '../../billing/output/whatsapp_share.dart';
 import '../data/ledger_repository.dart';
@@ -52,6 +55,8 @@ class CustomerStatementScreen extends StatelessWidget {
         children: [
           _OutstandingHeader(customer: customer),
           const Divider(height: 1),
+          _LedgerColumnHeader(l10n: l10n),
+          const Divider(height: 1),
           Expanded(
             child: StreamBuilder<List<StatementRow>>(
               stream: scope.ledger.watchStatement(customer.id),
@@ -66,7 +71,8 @@ class CustomerStatementScreen extends StatelessWidget {
                 }
                 return ListView.separated(
                   itemCount: rows.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, __) =>
+                      const Divider(height: 1, indent: AppDimens.m),
                   itemBuilder: (context, i) => _StatementTile(
                     row: rows[i],
                     onReverse: () => _confirmReverse(context, rows[i]),
@@ -181,41 +187,90 @@ class _OutstandingHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final scope = AppScope.of(context);
     final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
     final subtitle = [
       if ((customer.village ?? '').isNotEmpty) customer.village!,
       if ((customer.phone ?? '').isNotEmpty) customer.phone!,
-    ].join(' · ');
+    ].join('  ·  ');
 
     return StreamBuilder<int>(
       stream: scope.db.watchCustomerOutstandingPaise(customer.id),
       builder: (context, snap) {
         final owed = snap.data ?? 0;
+        // owed > 0: farmer owes the shop (udhaar). owed < 0: farmer is in
+        // advance/credit. == 0: settled.
+        final tone = owed > 0
+            ? AmountTone.owed
+            : (owed < 0 ? AmountTone.received : AmountTone.neutral);
+        final label = owed < 0 ? l10n.advanceLabel : l10n.outstanding;
+        final bg = owed > 0
+            ? khata.owedContainer
+            : (owed < 0 ? khata.receivedContainer : theme.colorScheme.surfaceContainer);
+
         return Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          color: bg,
+          padding: const EdgeInsets.fromLTRB(
+              AppDimens.l, AppDimens.m, AppDimens.l, AppDimens.m),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(l10n.outstanding, style: theme.textTheme.labelMedium),
-              const SizedBox(height: 2),
-              Text(
-                Money(owed).format(),
-                key: const Key('statement-outstanding'),
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: owed > 0
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.onSurface,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label.toUpperCase(),
+                        style: theme.textTheme.labelSmall),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: theme.textTheme.bodySmall),
+                    ],
+                  ],
                 ),
               ),
-              if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(subtitle, style: theme.textTheme.bodySmall),
-              ],
+              const SizedBox(width: AppDimens.m),
+              AmountText(
+                Money(owed.abs()),
+                key: const Key('statement-outstanding'),
+                tone: tone,
+                style: theme.textTheme.headlineMedium,
+              ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// The bahi-khata column titles — Particulars · Amount · Balance — so the
+/// running ledger reads like the page a shopkeeper turns around to a farmer.
+class _LedgerColumnHeader extends StatelessWidget {
+  const _LedgerColumnHeader({required this.l10n});
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall;
+    return Container(
+      color: theme.colorScheme.surfaceContainer,
+      padding: const EdgeInsets.fromLTRB(
+          40, AppDimens.xs, AppDimens.m, AppDimens.xs),
+      child: Row(
+        children: [
+          Expanded(child: Text(l10n.itemHeader, style: style)),
+          SizedBox(
+              width: 92,
+              child: Text(l10n.amountHeader,
+                  style: style, textAlign: TextAlign.right)),
+          const SizedBox(width: AppDimens.m),
+          SizedBox(
+              width: 104,
+              child: Text(l10n.runningBalanceLabel,
+                  style: style, textAlign: TextAlign.right)),
+        ],
+      ),
     );
   }
 }
@@ -229,38 +284,68 @@ class _StatementTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
     final e = row.entry;
     final isCharge = e.amountPaise > 0; // increases what the farmer owes
-    final amountColor =
-        isCharge ? theme.colorScheme.error : Colors.green.shade700;
-    final signed =
-        '${isCharge ? '+' : ''}${Money(e.amountPaise).format()}';
+    final bal = row.runningBalancePaise;
+    final balColor = bal > 0
+        ? khata.owed
+        : (bal < 0 ? khata.received : theme.colorScheme.onSurfaceVariant);
 
-    return ListTile(
-      title: Text(_entryLabel(l10n, e)),
-      subtitle: Text(
-        [e.entryDate, if ((e.note ?? '').isNotEmpty) e.note!].join('  ·  '),
-        style: theme.textTheme.bodySmall,
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppDimens.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(signed,
+          // Leading 40px: a mistaken charge is corrected by a reversing entry,
+          // never an edit — so charges carry an undo; credits carry a marker.
+          SizedBox(
+            width: 40,
+            child: isCharge
+                ? IconButton(
+                    tooltip: l10n.reverseEntry,
+                    icon: const Icon(Icons.undo, size: 18),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onReverse,
+                  )
+                : Icon(Icons.south_west, size: 16, color: khata.received),
+          ),
+          // Particulars.
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_entryLabel(l10n, e), style: theme.textTheme.titleSmall),
+                Text(
+                  [e.entryDate, if ((e.note ?? '').isNotEmpty) e.note!]
+                      .join('  ·  '),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          // Signed movement (owed = +, received = −).
+          SizedBox(
+            width: 92,
+            child: AmountText(
+              Money(e.amountPaise),
+              tone: isCharge ? AmountTone.owed : AmountTone.received,
+              showSign: true,
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+          const SizedBox(width: AppDimens.m),
+          // Running balance — the unmissable column.
+          SizedBox(
+            width: 104,
+            child: AmountText(
+              Money(bal),
               style: theme.textTheme.titleSmall
-                  ?.copyWith(color: amountColor, fontWeight: FontWeight.w600)),
-          Text('${l10n.runningBalanceLabel}: ${Money(row.runningBalancePaise).format()}',
-              style: theme.textTheme.bodySmall),
+                  ?.copyWith(fontWeight: FontWeight.w700, color: balColor),
+            ),
+          ),
         ],
       ),
-      // A mistaken charge is corrected by a reversing entry, not an edit.
-      leading: isCharge
-          ? IconButton(
-              tooltip: l10n.reverseEntry,
-              icon: const Icon(Icons.undo),
-              onPressed: onReverse,
-            )
-          : const SizedBox(width: 40),
     );
   }
 }

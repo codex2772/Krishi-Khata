@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/config/config_keys.dart';
@@ -6,6 +7,10 @@ import '../../../core/money/money.dart';
 import '../../../core/money/quantity.dart';
 import '../../../data/local/database.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
+import '../../../ui/theme/khata_colors.dart';
+import '../../../ui/widgets/amount_text.dart';
+import '../../../ui/widgets/key_hint.dart';
 import '../data/batch_repository.dart';
 import '../data/billing_service.dart';
 import '../data/customer_repository.dart';
@@ -334,60 +339,126 @@ class _BillingScreenState extends State<BillingScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final bill = _bill();
     final needsCustomer = _paymentType != PaymentType.cash;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.billingTitle)),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: TextField(
-              key: const Key('bill-scan'),
-              controller: _scan,
-              focusNode: _scanFocus,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.qr_code_scanner),
-                hintText: l10n.scanOrSearchItem,
-                border: const OutlineInputBorder(),
-              ),
-              onSubmitted: _addByCode,
-            ),
-          ),
-          Expanded(
-            child: _lines.isEmpty
-                ? Center(child: Text(l10n.noItemsYet))
-                : ListView.separated(
-                    itemCount: _lines.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (context, i) => _CartLineTile(
-                      line: _lines[i],
-                      unitLabel: _lines[i].product.unit,
-                      onChanged: () => setState(() {}),
-                      onRemove: () => _removeLine(_lines[i]),
-                      onBatch: (b) => setState(() => _lines[i].batch = b),
-                    ),
+    return CallbackShortcuts(
+      // Keyboard-first: F2 saves the bill from anywhere on the screen; Enter in
+      // the scan field already adds a line (TextInputAction.search).
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.f2): () {
+          if (!_saving) _save();
+        },
+      },
+      child: Focus(
+        autofocus: false,
+        child: Scaffold(
+          appBar: AppBar(title: Text(l10n.billingTitle)),
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppDimens.m, AppDimens.m, AppDimens.m, AppDimens.s),
+                child: TextField(
+                  key: const Key('bill-scan'),
+                  controller: _scan,
+                  focusNode: _scanFocus,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  style: theme.textTheme.titleMedium,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.qr_code_scanner, size: 20),
+                    hintText: l10n.scanOrSearchItem,
                   ),
+                  onSubmitted: _addByCode,
+                ),
+              ),
+              if (_lines.isNotEmpty) _CartHeader(l10n: l10n),
+              Expanded(
+                child: _lines.isEmpty
+                    ? _EmptyCart(l10n: l10n)
+                    : ListView.separated(
+                        itemCount: _lines.length,
+                        separatorBuilder: (_, __) =>
+                            const Divider(height: 1, indent: AppDimens.m),
+                        itemBuilder: (context, i) => _CartLineTile(
+                          line: _lines[i],
+                          unitLabel: _lines[i].product.unit,
+                          onChanged: () => setState(() {}),
+                          onRemove: () => _removeLine(_lines[i]),
+                          onBatch: (b) => setState(() => _lines[i].batch = b),
+                        ),
+                      ),
+              ),
+              _PaymentBar(
+                l10n: l10n,
+                paymentType: _paymentType,
+                onPaymentType: (t) => setState(() => _paymentType = t),
+                amountPaid: _amountPaid,
+                onAmountPaidChanged: () => setState(() {}),
+                needsCustomer: needsCustomer,
+                customers: _customers,
+                customer: _customer,
+                onCustomer: (c) => setState(() => _customer = c),
+                onQuickAddCustomer: _quickAddCustomer,
+                bill: bill,
+                saving: _saving,
+                onSave: _save,
+              ),
+            ],
           ),
-          const Divider(height: 1),
-          _PaymentBar(
-            l10n: l10n,
-            paymentType: _paymentType,
-            onPaymentType: (t) => setState(() => _paymentType = t),
-            amountPaid: _amountPaid,
-            onAmountPaidChanged: () => setState(() {}),
-            needsCustomer: needsCustomer,
-            customers: _customers,
-            customer: _customer,
-            onCustomer: (c) => setState(() => _customer = c),
-            onQuickAddCustomer: _quickAddCustomer,
-            bill: bill,
-            saving: _saving,
-            onSave: _save,
-          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Empty-cart placeholder — a quiet prompt, keyboard-forward.
+class _EmptyCart extends StatelessWidget {
+  const _EmptyCart({required this.l10n});
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.receipt_long_outlined,
+              size: 40, color: theme.colorScheme.outline),
+          const SizedBox(height: AppDimens.s),
+          Text(l10n.noItemsYet, style: theme.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+}
+
+/// Column header for the cart, so the qty / rate / amount columns read as a
+/// table rather than a stack of tiles.
+class _CartHeader extends StatelessWidget {
+  const _CartHeader({required this.l10n});
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelMedium;
+    return Container(
+      color: theme.colorScheme.surfaceContainer,
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppDimens.m, vertical: AppDimens.xs),
+      child: Row(
+        children: [
+          SizedBox(width: 66, child: Text(l10n.qtyHeader, style: style)),
+          const SizedBox(width: AppDimens.s),
+          SizedBox(width: 96, child: Text(l10n.rateHeader, style: style)),
+          const SizedBox(width: AppDimens.s),
+          Expanded(child: Text(l10n.itemHeader, style: style)),
+          Text(l10n.amountHeader, style: style),
+          const SizedBox(width: 32),
         ],
       ),
     );
@@ -412,80 +483,109 @@ class _CartLineTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final amount = line.qtyMilli > 0 && line.ratePaise > 0
         ? lineAmountPaise(Quantity(line.qtyMilli), line.ratePaise)
         : 0;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Column(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppDimens.m, vertical: AppDimens.xs),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(line.product.name,
-                    style: Theme.of(context).textTheme.titleSmall),
+          // Qty — editable, unit suffix, compact.
+          SizedBox(
+            width: 66,
+            child: TextField(
+              controller: line.qty,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.right,
+              style: theme.textTheme.bodyMedium,
+              decoration: InputDecoration(
+                isDense: true,
+                suffixText: unitLabel,
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppDimens.s, vertical: AppDimens.s),
               ),
-              Text(Money(amount).format(),
-                  style: Theme.of(context).textTheme.titleSmall),
-              IconButton(
-                tooltip: l10n.removeLine,
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: onRemove,
-              ),
-            ],
+              onChanged: (_) => onChanged(),
+            ),
           ),
-          Row(
-            children: [
-              SizedBox(
-                width: 84,
-                child: TextField(
-                  controller: line.qty,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    labelText: l10n.fieldQuantity,
-                    suffixText: unitLabel,
-                  ),
-                  onChanged: (_) => onChanged(),
-                ),
+          const SizedBox(width: AppDimens.s),
+          // Rate — editable.
+          SizedBox(
+            width: 96,
+            child: TextField(
+              controller: line.rate,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.right,
+              style: theme.textTheme.bodyMedium,
+              decoration: const InputDecoration(
+                isDense: true,
+                prefixText: '₹',
+                contentPadding: EdgeInsets.symmetric(
+                    horizontal: AppDimens.s, vertical: AppDimens.s),
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 110,
-                child: TextField(
-                  controller: line.rate,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    labelText: l10n.fieldRate,
-                  ),
-                  onChanged: (_) => onChanged(),
+              onChanged: (_) => onChanged(),
+            ),
+          ),
+          const SizedBox(width: AppDimens.s),
+          // Item name + (optional) batch picker stacked, so the row stays short.
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: AppDimens.s),
+                  child: Text(line.product.name,
+                      style: theme.textTheme.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
                 ),
-              ),
-              const SizedBox(width: 8),
-              if (line.batches.isNotEmpty)
-                Expanded(
-                  child: DropdownButtonFormField<BatchStock>(
-                    initialValue: line.batch,
-                    isDense: true,
-                    decoration:
-                        InputDecoration(isDense: true, labelText: l10n.batchLabel),
-                    items: [
-                      for (final b in line.batches)
-                        DropdownMenuItem(
-                          value: b,
-                          child: Text(
-                            '${b.batch.batchNumber}'
-                            '${b.hasStock ? '' : ' · ${l10n.batchNoStock}'}',
-                            overflow: TextOverflow.ellipsis,
+                if (line.batches.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: DropdownButtonFormField<BatchStock>(
+                      initialValue: line.batch,
+                      isDense: true,
+                      isExpanded: true,
+                      style: theme.textTheme.bodySmall,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      icon: const Icon(Icons.arrow_drop_down, size: 18),
+                      items: [
+                        for (final b in line.batches)
+                          DropdownMenuItem(
+                            value: b,
+                            child: Text(
+                              '${l10n.batchLabel} ${b.batch.batchNumber}'
+                              '${b.hasStock ? '' : ' · ${l10n.batchNoStock}'}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                    ],
-                    onChanged: onBatch,
+                      ],
+                      onChanged: onBatch,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
+          ),
+          const SizedBox(width: AppDimens.s),
+          Padding(
+            padding: const EdgeInsets.only(top: AppDimens.s),
+            child: SizedBox(
+              width: 92,
+              child: AmountText(Money(amount), style: theme.textTheme.titleSmall),
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.removeLine,
+            icon: const Icon(Icons.close, size: 18),
+            visualDensity: VisualDensity.compact,
+            onPressed: onRemove,
           ),
         ],
       ),
@@ -524,16 +624,42 @@ class _PaymentBar extends StatelessWidget {
   final bool saving;
   final VoidCallback onSave;
 
+  /// What the shop actually collects now (for the on-khata preview).
+  int _paidPaise(int payable) {
+    switch (paymentType) {
+      case PaymentType.cash:
+        return payable;
+      case PaymentType.credit:
+        return 0;
+      default:
+        try {
+          return Money.parseRupees(amountPaid.text).paise.clamp(0, payable);
+        } on FormatException {
+          return 0;
+        }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
     final payable = bill?.payablePaise ?? 0;
-    return Padding(
-      padding: const EdgeInsets.all(12),
+    final onKhata = payable - _paidPaise(payable);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+          AppDimens.m, AppDimens.s, AppDimens.m, AppDimens.m),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SegmentedButton<String>(
+            showSelectedIcon: false,
             segments: [
               ButtonSegment(value: PaymentType.cash, label: Text(l10n.payCash)),
               ButtonSegment(
@@ -545,7 +671,7 @@ class _PaymentBar extends StatelessWidget {
             onSelectionChanged: (s) => onPaymentType(s.first),
           ),
           if (needsCustomer) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDimens.s),
             Row(
               children: [
                 Expanded(
@@ -555,6 +681,7 @@ class _PaymentBar extends StatelessWidget {
                     isExpanded: true,
                     decoration: InputDecoration(
                       isDense: true,
+                      prefixIcon: const Icon(Icons.person_outline, size: 18),
                       labelText: l10n.selectCustomer,
                     ),
                     items: [
@@ -564,49 +691,75 @@ class _PaymentBar extends StatelessWidget {
                     onChanged: onCustomer,
                   ),
                 ),
-                IconButton(
+                const SizedBox(width: AppDimens.xs),
+                IconButton.outlined(
                   key: const Key('add-customer'),
                   tooltip: l10n.quickAddCustomer,
-                  icon: const Icon(Icons.person_add_alt),
+                  icon: const Icon(Icons.person_add_alt, size: 18),
                   onPressed: onQuickAddCustomer,
                 ),
               ],
             ),
           ],
           if (paymentType == PaymentType.split) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDimens.s),
             TextField(
               key: const Key('amount-paid'),
               controller: amountPaid,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
                 isDense: true,
+                prefixText: '₹ ',
                 labelText: l10n.fieldAmountPaid,
               ),
               onChanged: (_) => onAmountPaidChanged(),
             ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: AppDimens.s),
+          // Payable — the headline number, tabular so it never jitters.
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(l10n.payableLabel,
-                  style: Theme.of(context).textTheme.titleMedium),
-              Text(
-                Money(payable).format(),
+              Text(l10n.payableLabel, style: theme.textTheme.titleMedium),
+              AmountText(
+                Money(payable),
                 key: const Key('payable-total'),
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.headlineSmall,
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          FilledButton(
-            key: const Key('save-bill'),
-            onPressed: saving ? null : onSave,
-            child: Text(l10n.saveBill),
+          if (needsCustomer && onKhata > 0) ...[
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(l10n.balanceKhataLabel,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: khata.owed)),
+                AmountText(Money(onKhata),
+                    tone: AmountTone.owed, style: theme.textTheme.titleSmall),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppDimens.s),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('save-bill'),
+                  onPressed: saving ? null : onSave,
+                  icon: const Icon(Icons.check, size: 18),
+                  label: Text(l10n.saveBill),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppDimens.s),
+          Center(
+            child: KeyHintBar(hints: [
+              KeyHint(keyLabel: 'Enter', action: l10n.kbdAddItem),
+              KeyHint(keyLabel: 'F2', action: l10n.kbdSaveBill),
+            ]),
           ),
         ],
       ),

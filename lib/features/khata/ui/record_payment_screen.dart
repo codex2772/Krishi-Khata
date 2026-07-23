@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/money/money.dart';
 import '../../../data/local/database.dart';
 import '../../../data/local/queries/balances.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
+import '../../../ui/theme/khata_colors.dart';
+import '../../../ui/widgets/amount_text.dart';
+import '../../../ui/widgets/key_hint.dart';
 import '../domain/khata.dart';
 
 /// Record a collection against a customer's account (not matched line-by-line to
@@ -80,68 +85,137 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scope = AppScope.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text('${l10n.recordPayment} · ${widget.customer.name}')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Current outstanding, live, so the shopkeeper sees what's owed while
-          // taking a payment.
-          StreamBuilder<int>(
-            stream: scope.db.watchCustomerOutstandingPaise(widget.customer.id),
-            builder: (context, snap) => Card(
-              child: ListTile(
-                title: Text(l10n.outstanding),
-                trailing: Text(
-                  Money(snap.data ?? 0).format(),
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
+    final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.f2): () {
+          if (!_saving) _save();
+        },
+      },
+      child: Focus(
+        autofocus: false,
+        child: Scaffold(
+          appBar: AppBar(
+              title: Text('${l10n.recordPayment} · ${widget.customer.name}')),
+          body: ListView(
+            padding: AppDimens.screenPad,
+            children: [
+              // Current outstanding, live, so the shopkeeper sees what's owed
+              // while taking a payment.
+              StreamBuilder<int>(
+                stream:
+                    scope.db.watchCustomerOutstandingPaise(widget.customer.id),
+                builder: (context, snap) {
+                  final owed = snap.data ?? 0;
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: khata.owedContainer,
+                      borderRadius: AppDimens.cardRadius,
+                      border: Border.all(color: khata.owed.withValues(alpha: 0.2)),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimens.l, vertical: AppDimens.m),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(l10n.outstanding.toUpperCase(),
+                            style: theme.textTheme.labelSmall
+                                ?.copyWith(color: khata.onOwedContainer)),
+                        AmountText(Money(owed),
+                            tone: AmountTone.owed,
+                            style: theme.textTheme.headlineSmall),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: AppDimens.l),
+              Text(l10n.fieldAmount,
+                  style: theme.textTheme.labelLarge
+                      ?.copyWith(color: khata.received)),
+              const SizedBox(height: AppDimens.s),
+              TextField(
+                key: const Key('payment-amount'),
+                controller: _amount,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                style: theme.textTheme.headlineSmall,
+                decoration: const InputDecoration(prefixText: '₹  '),
+              ),
+              const SizedBox(height: AppDimens.l),
+              Text(l10n.paymentMethodLabel, style: theme.textTheme.labelLarge),
+              const SizedBox(height: AppDimens.s),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final m in PaymentMethod.all)
+                    ButtonSegment(value: m, label: Text(_methodLabel(l10n, m))),
+                ],
+                selected: {_method},
+                onSelectionChanged: (s) => setState(() => _method = s.first),
+              ),
+              const SizedBox(height: AppDimens.l),
+              TextField(
+                controller: _note,
+                decoration: InputDecoration(
+                  labelText: '${l10n.fieldNote} (${l10n.optional})',
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('payment-amount'),
-            controller: _amount,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: l10n.fieldAmount,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(l10n.paymentMethodLabel,
-              style: Theme.of(context).textTheme.labelLarge),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: [
-              for (final m in PaymentMethod.all)
-                ButtonSegment(value: m, label: Text(_methodLabel(l10n, m))),
             ],
-            selected: {_method},
-            onSelectionChanged: (s) => setState(() => _method = s.first),
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _note,
-            decoration: InputDecoration(
-              labelText: '${l10n.fieldNote} (${l10n.optional})',
-              border: const OutlineInputBorder(),
+          bottomNavigationBar: _SaveBar(
+            saving: _saving,
+            onSave: _save,
+            label: l10n.savePayment,
+            hint: KeyHint(keyLabel: 'F2', action: l10n.kbdRecordPayment),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A save bar with an icon button and a keyboard hint — reused shape across the
+/// keyboard-first screens.
+class _SaveBar extends StatelessWidget {
+  const _SaveBar({
+    required this.saving,
+    required this.onSave,
+    required this.label,
+    required this.hint,
+  });
+
+  final bool saving;
+  final VoidCallback onSave;
+  final String label;
+  final KeyHint hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+          AppDimens.m, AppDimens.s, AppDimens.m, AppDimens.m),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              key: const Key('save-payment'),
+              onPressed: saving ? null : onSave,
+              icon: const Icon(Icons.check, size: 18),
+              label: Text(label),
             ),
           ),
+          const SizedBox(height: AppDimens.s),
+          hint,
         ],
-      ),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(12),
-        child: FilledButton(
-          key: const Key('save-payment'),
-          onPressed: _saving ? null : _save,
-          child: Text(l10n.savePayment),
-        ),
       ),
     );
   }

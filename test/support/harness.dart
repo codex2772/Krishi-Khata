@@ -71,10 +71,14 @@ Future<Harness> newHarness({String? scheme}) async {
 }
 
 /// Wrap a screen with the store's [AppScope] + a localized [MaterialApp]. The
-/// screen is the home route.
-Widget wrapScreen(Harness h, Widget child) => _scope(
+/// screen is the home route. Pass [locale] to force a language (e.g. `hi`) and
+/// [theme] to render under the real design system.
+Widget wrapScreen(Harness h, Widget child, {Locale? locale, ThemeData? theme}) =>
+    _scope(
       h,
       MaterialApp(
+        locale: locale,
+        theme: theme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: child,
@@ -83,9 +87,12 @@ Widget wrapScreen(Harness h, Widget child) => _scope(
 
 /// Like [wrapScreen] but the screen is *pushed* over a trivial launcher, so a
 /// screen that calls `Navigator.pop` on save has a route to return to.
-Widget wrapPushed(Harness h, Widget child) => _scope(
+Widget wrapPushed(Harness h, Widget child, {Locale? locale, ThemeData? theme}) =>
+    _scope(
       h,
       MaterialApp(
+        locale: locale,
+        theme: theme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: _Launcher(child: child),

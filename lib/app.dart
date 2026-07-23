@@ -13,6 +13,7 @@ import 'features/khata/data/khata_repository.dart';
 import 'features/khata/data/ledger_repository.dart';
 import 'features/khata/data/payment_service.dart';
 import 'l10n/app_localizations.dart';
+import 'ui/theme/app_theme.dart';
 
 /// Root app widget. Phase 1 (products + inventory + billing slices): the local
 /// Drift DB is the source of truth; PowerSync is optional and not required.
@@ -64,7 +65,11 @@ class KrishiKhataApp extends StatelessWidget {
         onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appTitle,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.green),
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        // The pilot is a daylight counter tool; ship the tuned light theme by
+        // default (dark is available for later opt-in).
+        themeMode: ThemeMode.light,
         home: const InventoryScreen(),
       ),
     );

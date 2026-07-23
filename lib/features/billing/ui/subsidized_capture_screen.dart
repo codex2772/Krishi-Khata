@@ -5,6 +5,7 @@ import '../../../core/money/money.dart';
 import '../../../core/money/quantity.dart';
 import '../../../data/local/database.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
 import '../data/batch_repository.dart';
 
 /// Fast "record the PoS sale" capture for subsidised fertilisers (urea/DAP/MOP/
@@ -131,11 +132,10 @@ class _SubsidizedCaptureScreenState extends State<SubsidizedCaptureScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.posCaptureTitle)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: AppDimens.screenPad,
         children: [
-          Text(l10n.posCaptureHint,
-              style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 12),
+          _InfoNote(text: l10n.posCaptureHint),
+          const SizedBox(height: AppDimens.m),
           DropdownMenu<Product>(
             key: const Key('pos-product-picker'),
             label: Text(l10n.selectProduct),
@@ -219,12 +219,48 @@ class _SubsidizedCaptureScreenState extends State<SubsidizedCaptureScreen> {
         ],
       ),
       bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(12),
-        child: FilledButton(
-          key: const Key('save-pos'),
-          onPressed: _saving ? null : _save,
-          child: Text(l10n.recordPosSale),
+        padding: const EdgeInsets.all(AppDimens.m),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const Key('save-pos'),
+            onPressed: _saving ? null : _save,
+            icon: const Icon(Icons.point_of_sale, size: 18),
+            label: Text(l10n.recordPosSale),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// A quiet, secondary-toned info note — used for the "the govt PoS already
+/// billed this" explainer so the capture screen reads as a record, not a bill.
+class _InfoNote extends StatelessWidget {
+  const _InfoNote({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppDimens.m),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer,
+        borderRadius: AppDimens.cardRadius,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline,
+              size: 18, color: theme.colorScheme.onSecondaryContainer),
+          const SizedBox(width: AppDimens.s),
+          Expanded(
+            child: Text(text,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.onSecondaryContainer)),
+          ),
+        ],
       ),
     );
   }
