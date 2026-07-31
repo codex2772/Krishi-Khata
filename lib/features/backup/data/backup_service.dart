@@ -87,7 +87,9 @@ class BackupService {
       return BackupResult(BackupOutcome.failed, detail: '$e');
     }
 
-    final stamp = ExportFolder.stamp();
+    // Unique even for two backups in the same second — VACUUM INTO will not
+    // overwrite, and "back up then restore" does exactly that.
+    final stamp = ExportFolder.uniqueStamp(dir, 'krishi-khata');
     final written = <String>[];
 
     try {

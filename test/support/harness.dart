@@ -14,6 +14,7 @@ import 'package:krishi_khata/features/inventory/data/stock_service.dart';
 import 'package:krishi_khata/features/khata/data/khata_repository.dart';
 import 'package:krishi_khata/features/khata/data/ledger_repository.dart';
 import 'package:krishi_khata/features/backup/data/backup_service.dart';
+import 'package:krishi_khata/features/backup/data/restore_service.dart';
 import 'package:krishi_khata/features/khata/data/payment_service.dart';
 import 'package:krishi_khata/features/reports/data/report_exporter.dart';
 import 'package:krishi_khata/features/reports/data/reports_repository.dart';
@@ -37,6 +38,7 @@ class Harness {
   final PaymentService payments;
   final ReportsRepository reports;
   final BackupService backup;
+  final RestoreService restore;
   final ReportExporter exporter;
 
   Harness(
@@ -53,6 +55,7 @@ class Harness {
     this.payments,
     this.reports,
     this.backup,
+    this.restore,
     this.exporter,
   );
 
@@ -81,6 +84,11 @@ Future<Harness> newHarness({String? scheme}) async {
     PaymentService(db, storeId: storeId),
     ReportsRepository(db, storeId: storeId),
     BackupService(db, config: config, storeId: storeId, folder: folder),
+    RestoreService(
+        folder: folder,
+        backup:
+            BackupService(db, config: config, storeId: storeId, folder: folder),
+        databasePath: null),
     ReportExporter(folder),
   );
 }
@@ -144,6 +152,7 @@ Widget _scope(Harness h, Widget child) => AppScope(
       payments: h.payments,
       reports: h.reports,
       backup: h.backup,
+      restore: h.restore,
       exporter: h.exporter,
       child: child,
     );

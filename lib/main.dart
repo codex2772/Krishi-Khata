@@ -15,6 +15,7 @@ import 'data/local/database.dart';
 import 'data/local/local_database.dart';
 import 'data/sync/powersync_service.dart';
 import 'features/backup/data/backup_service.dart';
+import 'features/backup/data/restore_service.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
 import 'features/billing/data/batch_repository.dart';
@@ -37,6 +38,14 @@ Future<void> main() async {
   // Sync is NOT started at boot. PowerSync's connector authenticates from the
   // Supabase session, so connecting before sign-in leaves it permanently idle.
   // SessionController.signIn is what calls connect().
+  final supportDir = await getApplicationSupportDirectory();
+  final databasePath = p.join(supportDir.path, 'krishi_khata.db');
+
+  // A staged restore is applied HERE — before anything opens the database.
+  // Overwriting the file underneath an open connection is how you corrupt it,
+  // so the swap only ever happens at this one moment (RestoreService docs).
+  final restoreApplied = await RestoreService.applyPendingRestore(databasePath);
+
   final AppDatabase db;
   final SessionController session;
   if (Env.isConfigured) {
@@ -50,8 +59,7 @@ Future<void> main() async {
     db = sync.db;
     session = SessionController(auth: SupabaseAuthenticator(), sync: sync);
   } else {
-    final dir = await getApplicationSupportDirectory();
-    db = openLocalDatabase(file: File(p.join(dir.path, 'krishi_khata.db')));
+    db = openLocalDatabase(file: File(databasePath));
     session = SessionController.localOnly();
   }
 
@@ -71,6 +79,17 @@ Future<void> main() async {
   );
   final backup =
       BackupService(db, config: config, storeId: storeId, folder: exportFolder);
+  final restore = RestoreService(
+    folder: exportFolder,
+    backup: backup,
+    databasePath: databasePath,
+  );
+  if (restoreApplied.applied) {
+    // Not fatal, just worth a trace: the copy of the pre-restore data is the
+    // user's way back if the restore was a mistake.
+    debugPrint('Restored from ${restoreApplied.restoredFrom}; '
+        'previous data saved at ${restoreApplied.preRestoreBackupPath}');
+  }
 
   runApp(KrishiKhataApp(
     db: db,
@@ -88,6 +107,7 @@ Future<void> main() async {
     payments: PaymentService(db, storeId: storeId),
     reports: ReportsRepository(db, storeId: storeId),
     backup: backup,
+    restore: restore,
     exporter: ReportExporter(exportFolder),
   ));
 }

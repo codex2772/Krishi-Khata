@@ -8,6 +8,7 @@ import 'features/billing/data/customer_repository.dart';
 import 'features/inventory/data/product_repository.dart';
 import 'features/inventory/data/stock_service.dart';
 import 'features/backup/data/backup_service.dart';
+import 'features/backup/data/restore_service.dart';
 import 'features/khata/data/khata_repository.dart';
 import 'features/khata/data/ledger_repository.dart';
 import 'features/khata/data/payment_service.dart';
@@ -33,6 +34,7 @@ class AppScope extends InheritedWidget {
     required this.payments,
     required this.reports,
     required this.backup,
+    required this.restore,
     required this.exporter,
     required super.child,
   });
@@ -50,6 +52,7 @@ class AppScope extends InheritedWidget {
   final PaymentService payments;
   final ReportsRepository reports;
   final BackupService backup;
+  final RestoreService restore;
   final ReportExporter exporter;
 
   static AppScope of(BuildContext context) {

@@ -6,6 +6,7 @@ import '../../../core/config/config_keys.dart';
 import '../../../core/config/locale_controller.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
+import '../../backup/ui/restore_screen.dart';
 
 /// Runtime configuration, all of it read from / written to the `settings` table
 /// (CLAUDE.md §8 — nothing here is hardcoded). Hosts the language toggle, the
@@ -258,6 +259,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: theme.textTheme.bodyMedium),
             onChanged: (v) => setState(() => _backupOnExit = v),
           ),
+          _Section(title: l10n.settingsSectionRestore),
+          Text(l10n.settingsRestoreNote, style: theme.textTheme.bodySmall),
+          const SizedBox(height: AppDimens.s),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const Key('settings-open-restore'),
+              icon: const Icon(Icons.restore, size: 18),
+              label: Text(l10n.restoreOpen),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RestoreScreen(session: widget.session),
+                ),
+              ),
+            ),
+          ),
+
           _Section(title: l10n.settingsSectionFco),
           Text(l10n.settingsFcoNote, style: theme.textTheme.bodySmall),
           const SizedBox(height: AppDimens.s),

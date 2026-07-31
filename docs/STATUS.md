@@ -3,6 +3,14 @@
 **Date:** 2026-07-31
 **Branch inspected:** `feat/ui-design-system` @ `fc0ef4e` (working tree clean)
 
+> **Superseded in part by `feat/restore` (2026-07-31).** Backup was previously
+> write-only — a backup with no restore path is unverified by construction. There is now
+> a Restore screen in Settings, snapshot validation, a pre-restore safety copy, and a
+> full round-trip test (seed → back up → destroy → restore → ledgers match exactly).
+> Restore is **offline-only and enforced in code**; see `docs/DECISIONS.md` §15 for the
+> sync failure mode that rule avoids and §16 for why the swap is staged to startup.
+> Test count 142 → 155. **§2 unchanged: still 0% device-verified on Windows.**
+>
 > **Superseded in part by `feat/dashboard-reports-backup` (2026-07-31).** That branch
 > builds the missing MVP scope this report scored at 0–5%: the **dashboard** (now home),
 > all four **reports** (day book, outstanding summary, near-expiry, and the FCO stock

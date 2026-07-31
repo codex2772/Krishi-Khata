@@ -190,3 +190,83 @@ Two consequences worth remembering:
 - **This does not substitute for a Windows build.** The Flutter app links
   `sqlite3_flutter_libs` / `powersync_flutter_libs` as platform plugins, a
   completely different mechanism from build hooks. See docs/STATUS.md §2a.
+
+## 15. Restore is offline-only in v1, and enforced in code
+**Decided 2026-07-31.** Restore replaces the whole local database from a backup
+snapshot. Doing that underneath a live PowerSync connection is genuinely unsafe,
+and the unsafety is not a bug to fix — it is an unanswered product question.
+
+### The failure mode being avoided
+
+A PowerSync-backed local database contains PowerSync's own state as well as the
+shop's data: the upload queue (`ps_crud`) and the bucket/checkpoint tables that
+record *how far this device has synced*. A snapshot freezes all of it. Restoring
+therefore rewinds the sync engine's idea of reality, and three bad things follow:
+
+1. **Re-uploading history.** The restored `ps_crud` contains operations that were
+   already applied server-side. Replaying them is mostly idempotent for `put`,
+   but a replayed `delete` can remove a row that was legitimately re-created
+   after the snapshot, and replayed ledger inserts collide on primary key. Our
+   uploader treats 23xxx as permanent and acks it (§13), so the queue does not
+   jam — but the shop silently loses whichever writes lost the race.
+2. **The restore being quietly undone.** Rows created after the snapshot still
+   exist on the server. On the next sync they come straight back down. The
+   shopkeeper restores to Tuesday, and within seconds Thursday's data reappears
+   — the single most confusing outcome available.
+3. **Two ledgers diverging.** `ledger_entries` and `stock_movements` are
+   append-only and immutable (CLAUDE.md §4). "Merging" a restored local ledger
+   with a server ledger is not a merge; it is a choice about which history is
+   real. Nothing in the schema records that choice, so we cannot make it
+   automatically.
+
+### The rule
+
+**`RestoreService.prepareRestore` refuses to run while sync is connected**, and
+returns `RestoreOutcome.blockedBySync`. The Restore screen disables the action
+and says, in plain language, to sign out first. This is a hard precondition, not
+a warning — `test/restore_test.dart` asserts that a connected app cannot even
+stage a restore.
+
+For a shop that uses cloud sync, restore is therefore a **support operation**:
+sign out, restore, and reconcile with the server deliberately. It is not
+self-service in v1. For the pilot — which runs local-only with no backend
+configured — restore is fully self-service, which is the case that actually
+matters today.
+
+### What we did NOT do, and why
+
+- *Restore then `disconnectAndClear()` and resync from the server.* Makes the
+  server authoritative, which means the restore accomplishes nothing: the local
+  data is immediately replaced by exactly what the user was trying to roll back.
+- *Restore then treat the snapshot as authoritative and re-upload everything.*
+  Makes the client authoritative. It would have to delete server rows created
+  after the snapshot — destructive, cross-device, and irreversible, from a button
+  a non-technical user pressed. Not something to guess at.
+
+Revisit when multi-device is real (PLAN Phase 2). The honest v1 answer is that
+we have one device, so "restore the device" is a complete answer.
+
+## 16. Restore is staged, and applied before the database is opened
+**Decided 2026-07-31.** The live database is open — under PowerSync the sync
+engine owns the connection. Overwriting the file underneath an open SQLite
+connection corrupts it: the page cache and any WAL still describe the old file.
+
+So a restore happens in two halves:
+
+1. **Stage** (app running): validate the snapshot as a *separate* SQLite database
+   (`PRAGMA integrity_check` + required-table check, `snapshot_validator_native`),
+   take a full backup of the current data, copy the snapshot to
+   `<db>.restore-pending`. Nothing about the live database changes.
+2. **Apply** (`main()`, before anything opens the database): re-validate the
+   staged file, copy the live database to `pre-restore-<stamp>.db`, delete any
+   stale `-wal`/`-shm` (they would otherwise be replayed over the restored file
+   and silently reintroduce old pages), then swap.
+
+Consequences accepted: the user must restart the app, and anything entered
+between staging and restart is lost — which is why the apply-time copy is taken
+at the exact moment of overwrite rather than relying on the staging-time backup
+alone. Both safety copies are listed in the Restore screen, so a mistaken restore
+is undone the same way it was made.
+
+A failed restore is always a **no-op, never a partial one**: if validation fails
+at either point the staged file is dropped and the live database is untouched.

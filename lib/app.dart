@@ -16,6 +16,7 @@ import 'features/inventory/data/stock_service.dart';
 import 'features/khata/data/khata_repository.dart';
 import 'features/khata/data/ledger_repository.dart';
 import 'features/backup/data/backup_service.dart';
+import 'features/backup/data/restore_service.dart';
 import 'features/khata/data/payment_service.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
@@ -41,6 +42,7 @@ class KrishiKhataApp extends StatelessWidget {
     required this.payments,
     required this.reports,
     required this.backup,
+    required this.restore,
     required this.exporter,
     required this.session,
     required this.localeController,
@@ -59,6 +61,7 @@ class KrishiKhataApp extends StatelessWidget {
   final PaymentService payments;
   final ReportsRepository reports;
   final BackupService backup;
+  final RestoreService restore;
   final ReportExporter exporter;
   final SessionController session;
   final LocaleController localeController;
@@ -81,6 +84,7 @@ class KrishiKhataApp extends StatelessWidget {
       payments: payments,
       reports: reports,
       backup: backup,
+      restore: restore,
       exporter: exporter,
       child: _BackupOnExit(
         backup: backup,

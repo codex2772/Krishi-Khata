@@ -139,8 +139,8 @@ void main() {
     test('a second backup does not overwrite the first', () async {
       await seed();
       final first = await h.backup.backupNow();
-      // Timestamps have one-second resolution; make the second run distinct.
-      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      // Deliberately no delay: the filename stamp only has second resolution,
+      // so this is the case that used to fail with "output file already exists".
       final second = await h.backup.backupNow();
 
       expect(second.ok, isTrue, reason: second.detail);

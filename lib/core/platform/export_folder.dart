@@ -48,4 +48,22 @@ class ExportFolder {
     return '${n.year}${two(n.month)}${two(n.day)}-'
         '${two(n.hour)}${two(n.minute)}${two(n.second)}';
   }
+
+  /// A stamp that is not already used by `<prefix>-<stamp>.db` in [dir],
+  /// appending `-2`, `-3`, … on collision.
+  ///
+  /// The stamp only has second resolution because a shopkeeper has to be able
+  /// to read it. Two backups within the same second are entirely possible —
+  /// backing up and immediately restoring does it — and `VACUUM INTO` refuses
+  /// to overwrite an existing file, so without this the second one just fails.
+  static String uniqueStamp(Directory dir, String prefix, [DateTime? at]) {
+    final base = stamp(at);
+    if (!File(join(dir, '$prefix-$base.db')).existsSync()) return base;
+    for (var n = 2;; n++) {
+      final candidate = '$base-$n';
+      if (!File(join(dir, '$prefix-$candidate.db')).existsSync()) {
+        return candidate;
+      }
+    }
+  }
 }

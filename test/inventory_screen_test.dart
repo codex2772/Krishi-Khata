@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:krishi_khata/app_scope.dart';
 import 'package:krishi_khata/core/platform/export_folder.dart';
 import 'package:krishi_khata/features/backup/data/backup_service.dart';
+import 'package:krishi_khata/features/backup/data/restore_service.dart';
 import 'package:krishi_khata/features/reports/data/report_exporter.dart';
 import 'package:krishi_khata/features/reports/data/reports_repository.dart';
 import 'package:krishi_khata/bootstrap.dart';
@@ -54,6 +55,13 @@ Widget _wrap(_Ctx c, Widget child) => AppScope(
           config: c.config,
           storeId: c.storeId,
           folder: ExportFolder(config: c.config)),
+      restore: RestoreService(
+          folder: ExportFolder(config: c.config),
+          backup: BackupService(c.db,
+              config: c.config,
+              storeId: c.storeId,
+              folder: ExportFolder(config: c.config)),
+          databasePath: null),
       exporter: ReportExporter(ExportFolder(config: c.config)),
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
