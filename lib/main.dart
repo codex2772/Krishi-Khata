@@ -27,6 +27,7 @@ import 'features/billing/data/customer_repository.dart';
 import 'features/inventory/data/product_repository.dart';
 import 'features/inventory/data/stock_service.dart';
 import 'features/khata/data/khata_repository.dart';
+import 'features/khata/data/collections_repository.dart';
 import 'features/khata/data/ledger_repository.dart';
 import 'features/khata/data/payment_service.dart';
 
@@ -108,6 +109,7 @@ Future<void> main() async {
     khata: KhataRepository(db, storeId: storeId),
     ledger: LedgerRepository(db, storeId: storeId),
     payments: PaymentService(db, storeId: storeId),
+    collections: CollectionsRepository(db, storeId: storeId),
     suppliers: SupplierRepository(db, storeId: storeId),
     supplierLedger: SupplierLedgerRepository(db, storeId: storeId),
     supplierPayments: SupplierPaymentService(db, storeId: storeId),

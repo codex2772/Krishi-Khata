@@ -12,6 +12,7 @@ import 'package:krishi_khata/features/billing/data/customer_repository.dart';
 import 'package:krishi_khata/features/inventory/data/product_repository.dart';
 import 'package:krishi_khata/features/inventory/data/stock_service.dart';
 import 'package:krishi_khata/features/khata/data/khata_repository.dart';
+import 'package:krishi_khata/features/khata/data/collections_repository.dart';
 import 'package:krishi_khata/features/khata/data/ledger_repository.dart';
 import 'package:krishi_khata/features/backup/data/backup_service.dart';
 import 'package:krishi_khata/features/backup/data/restore_service.dart';
@@ -39,6 +40,7 @@ class Harness {
   final KhataRepository khata;
   final LedgerRepository ledger;
   final PaymentService payments;
+  final CollectionsRepository collections;
   final SupplierRepository suppliers;
   final SupplierLedgerRepository supplierLedger;
   final SupplierPaymentService supplierPayments;
@@ -59,6 +61,7 @@ class Harness {
     this.khata,
     this.ledger,
     this.payments,
+    this.collections,
     this.suppliers,
     this.supplierLedger,
     this.supplierPayments,
@@ -91,6 +94,7 @@ Future<Harness> newHarness({String? scheme}) async {
     KhataRepository(db, storeId: storeId),
     LedgerRepository(db, storeId: storeId),
     PaymentService(db, storeId: storeId),
+    CollectionsRepository(db, storeId: storeId),
     SupplierRepository(db, storeId: storeId),
     SupplierLedgerRepository(db, storeId: storeId),
     SupplierPaymentService(db, storeId: storeId),
@@ -162,6 +166,7 @@ Widget _scope(Harness h, Widget child) => AppScope(
       khata: h.khata,
       ledger: h.ledger,
       payments: h.payments,
+      collections: h.collections,
       suppliers: h.suppliers,
       supplierLedger: h.supplierLedger,
       supplierPayments: h.supplierPayments,

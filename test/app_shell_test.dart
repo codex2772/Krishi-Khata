@@ -41,13 +41,14 @@ void main() {
 
     final rail =
         tester.widget<NavigationRail>(find.byKey(const Key('app-shell-rail')));
-    expect(rail.destinations, hasLength(7));
+    expect(rail.destinations, hasLength(8));
 
     // Rail labels are the navigation vocabulary from the ARB.
     for (final label in [
       'Dashboard',
       'New Bill',
       'Khata',
+      'Collections',
       'Suppliers',
       'Inventory',
       'Reports',

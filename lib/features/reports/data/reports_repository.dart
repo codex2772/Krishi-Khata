@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../data/local/database.dart';
+import '../../khata/data/collections_repository.dart';
 import '../domain/reports.dart';
 
 /// Every report in the app, derived on read.
@@ -10,10 +11,22 @@ import '../domain/reports.dart';
 /// ledgers (plus the sale/payment documents) read a particular way — which is
 /// the whole point of the event-sourced backbone (CLAUDE.md §4, PLAN §2).
 class ReportsRepository {
-  ReportsRepository(this._db, {required this.storeId});
+  ReportsRepository(this._db, {required this.storeId})
+      : _collections = CollectionsRepository(_db, storeId: storeId);
 
   final AppDatabase _db;
   final String storeId;
+
+  /// Ageing is derived by the FIFO allocation, which lives with the khata
+  /// domain; reports read it rather than re-implementing the rule.
+  final CollectionsRepository _collections;
+
+  /// Aged receivables across every customer with a balance.
+  Future<AgingSummary> agingSummary({
+    required int overdueAfterDays,
+    String? asOf,
+  }) =>
+      _collections.summary(overdueAfterDays: overdueAfterDays, asOf: asOf);
 
   // --- Dashboard ------------------------------------------------------------
 
@@ -31,6 +44,7 @@ class ReportsRepository {
   Future<DashboardSummary> dashboardSummary({
     String? date,
     int nearExpiryDays = 120,
+    int overdueAfterDays = 30,
   }) async {
     final day = date ?? DateRange.today().from;
     // Plain positional `?` parameters, repeated in order of appearance, rather
@@ -70,6 +84,9 @@ SELECT
       },
     ).getSingle();
 
+    final aging = await _collections.summary(
+        overdueAfterDays: overdueAfterDays, asOf: day);
+
     // Each alert list keeps its own (separately tested) definition, and the
     // dashboard renders from one consistent snapshot.
     return DashboardSummary(
@@ -81,6 +98,8 @@ SELECT
       billCount: r.read<int>('bills'),
       lowStock: await lowStock(),
       nearExpiry: await nearExpiry(withinDays: nearExpiryDays),
+      totalOverduePaise: aging.totalOverduePaise,
+      customersPast90: aging.customersPast90,
     );
   }
 

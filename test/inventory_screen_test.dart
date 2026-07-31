@@ -19,6 +19,7 @@ import 'package:krishi_khata/features/billing/data/customer_repository.dart';
 import 'package:krishi_khata/features/inventory/data/product_repository.dart';
 import 'package:krishi_khata/features/inventory/data/stock_service.dart';
 import 'package:krishi_khata/features/khata/data/khata_repository.dart';
+import 'package:krishi_khata/features/khata/data/collections_repository.dart';
 import 'package:krishi_khata/features/khata/data/ledger_repository.dart';
 import 'package:krishi_khata/features/khata/data/payment_service.dart';
 import 'package:krishi_khata/features/inventory/ui/inventory_screen.dart';
@@ -53,6 +54,7 @@ Widget _wrap(_Ctx c, Widget child) => AppScope(
       khata: KhataRepository(c.db, storeId: c.storeId),
       ledger: LedgerRepository(c.db, storeId: c.storeId),
       payments: PaymentService(c.db, storeId: c.storeId),
+      collections: CollectionsRepository(c.db, storeId: c.storeId),
       suppliers: SupplierRepository(c.db, storeId: c.storeId),
       supplierLedger: SupplierLedgerRepository(c.db, storeId: c.storeId),
       supplierPayments: SupplierPaymentService(c.db, storeId: c.storeId),

@@ -4,6 +4,7 @@ import '../../core/auth/session_controller.dart';
 import '../../features/billing/ui/billing_screen.dart';
 import '../../features/dashboard/ui/dashboard_screen.dart';
 import '../../features/inventory/ui/inventory_screen.dart';
+import '../../features/khata/ui/collections_screen.dart';
 import '../../features/khata/ui/khata_list_screen.dart';
 import '../../features/suppliers/ui/supplier_list_screen.dart';
 import '../../features/reports/ui/reports_screen.dart';
@@ -16,6 +17,7 @@ enum ShellSection {
   dashboard,
   billing,
   khata,
+  collections,
   suppliers,
   inventory,
   reports,
@@ -48,6 +50,10 @@ class _AppShellState extends State<AppShell> {
   /// a bill or a collection was recorded in another section.
   int _dashboardToken = 0;
 
+  /// Same idea for collections: recompute the chase list when it is opened, so
+  /// a payment taken a moment ago is reflected.
+  int _collectionsToken = 0;
+
   /// Sections are built on first visit and then kept alive, so switching back
   /// to Billing does not lose a half-typed bill.
   final _built = <ShellSection, Widget>{};
@@ -59,6 +65,10 @@ class _AppShellState extends State<AppShell> {
       if (section == ShellSection.dashboard) {
         _dashboardToken++;
         _built.remove(ShellSection.dashboard);
+      }
+      if (section == ShellSection.collections) {
+        _collectionsToken++;
+        _built.remove(ShellSection.collections);
       }
     });
   }
@@ -81,6 +91,8 @@ class _AppShellState extends State<AppShell> {
             return const BillingScreen();
           case ShellSection.khata:
             return const KhataListScreen();
+          case ShellSection.collections:
+            return CollectionsScreen(refreshToken: _collectionsToken);
           case ShellSection.suppliers:
             return const SupplierListScreen();
           case ShellSection.inventory:
@@ -99,6 +111,7 @@ class _AppShellState extends State<AppShell> {
       Icons.account_balance_wallet_outlined,
       Icons.account_balance_wallet
     ),
+    ShellSection.collections: (Icons.campaign_outlined, Icons.campaign),
     ShellSection.suppliers: (
       Icons.local_shipping_outlined,
       Icons.local_shipping
@@ -112,6 +125,7 @@ class _AppShellState extends State<AppShell> {
         ShellSection.dashboard => l10n.navDashboard,
         ShellSection.billing => l10n.navBilling,
         ShellSection.khata => l10n.navKhata,
+        ShellSection.collections => l10n.navCollections,
         ShellSection.suppliers => l10n.navSuppliers,
         ShellSection.inventory => l10n.navInventory,
         ShellSection.reports => l10n.navReports,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/config/config_keys.dart';
 import '../../../core/money/money.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
@@ -47,7 +48,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _load() async {
-    final summary = await AppScope.of(context).reports.dashboardSummary();
+    final scope = AppScope.of(context);
+    final overdueAfter =
+        await scope.config.getInt(ConfigKeys.overdueAfterDays) ?? 30;
+    final summary =
+        await scope.reports.dashboardSummary(overdueAfterDays: overdueAfter);
     if (mounted) setState(() => _summary = summary);
   }
 
@@ -87,7 +92,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 }
 
 /// Which report a "View all" should open.
-enum ReportKind { dayBook, outstanding, nearExpiry, fcoRegister }
+enum ReportKind { dayBook, outstanding, aging, nearExpiry, fcoRegister }
 
 class _TodaySection extends StatelessWidget {
   const _TodaySection({required this.summary});
@@ -143,6 +148,15 @@ class _TodaySection extends StatelessWidget {
               accent: khata.owed,
               emphasise: true,
             ),
+            // Recovery is the hard part of the business, so overdue gets the
+            // loudest token the theme has, with the 90+ count spelled out.
+            _StatTile(
+              label: l10n.statOverdue,
+              amount: summary.totalOverdue,
+              accent: khata.overdue,
+              emphasise: true,
+              footnote: l10n.statPast90(summary.customersPast90),
+            ),
           ],
         ),
       ],
@@ -156,12 +170,16 @@ class _StatTile extends StatelessWidget {
     required this.amount,
     required this.accent,
     this.emphasise = false,
+    this.footnote,
   });
 
   final String label;
   final Money amount;
   final Color accent;
   final bool emphasise;
+
+  /// Optional second line, e.g. how many customers are past 90 days.
+  final String? footnote;
 
   @override
   Widget build(BuildContext context) {
@@ -199,6 +217,11 @@ class _StatTile extends StatelessWidget {
                 ? theme.textTheme.headlineSmall
                 : theme.textTheme.titleLarge,
           ),
+          if (footnote != null)
+            Text(footnote!,
+                style: theme.textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
         ],
       ),
     );

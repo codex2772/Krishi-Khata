@@ -58,6 +58,11 @@ class ConfigKeys {
 
   /// Register heading. Empty = the localized default.
   static const fcoTitle = 'fco_title';
+
+  /// A balance older than this many days counts as overdue for collections.
+  /// Regulation-free but shop-specific: some Kendras allow a season, some 30
+  /// days. Never hardcoded (CLAUDE.md §8).
+  static const overdueAfterDays = 'overdue_after_days';
 }
 
 /// Literal tokens the reminder template supports. These are format literals,
@@ -95,4 +100,6 @@ const Map<String, String> kSeedConfigPlaceholders = {
   ConfigKeys.fcoShowSupplier: '0',
   ConfigKeys.fcoShowOpening: '1',
   ConfigKeys.fcoTitle: '',
+  // 30 days is the common default; confirm per shop.
+  ConfigKeys.overdueAfterDays: '30',
 };

@@ -10,6 +10,7 @@ import 'features/inventory/data/stock_service.dart';
 import 'features/backup/data/backup_service.dart';
 import 'features/backup/data/restore_service.dart';
 import 'features/khata/data/khata_repository.dart';
+import 'features/khata/data/collections_repository.dart';
 import 'features/khata/data/ledger_repository.dart';
 import 'features/khata/data/payment_service.dart';
 import 'features/suppliers/data/supplier_ledger_repository.dart';
@@ -35,6 +36,7 @@ class AppScope extends InheritedWidget {
     required this.khata,
     required this.ledger,
     required this.payments,
+    required this.collections,
     required this.suppliers,
     required this.supplierLedger,
     required this.supplierPayments,
@@ -56,6 +58,7 @@ class AppScope extends InheritedWidget {
   final KhataRepository khata;
   final LedgerRepository ledger;
   final PaymentService payments;
+  final CollectionsRepository collections;
   final SupplierRepository suppliers;
   final SupplierLedgerRepository supplierLedger;
   final SupplierPaymentService supplierPayments;

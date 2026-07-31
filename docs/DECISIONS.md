@@ -330,3 +330,83 @@ CHECK constraint enforces the signs per type, as on the other ledger.
 before it can reach the sync upload queue. Corrections are reversing entries
 pointing at `source_id`. No `updated_at`, no `deleted_at`. CLAUDE.md §4 now
 covers three ledgers, not two.
+
+## 18. Payments are allocated to charges FIFO — derived, never stored
+**Decided 2026-07-31.** Ageing a khata balance requires knowing *which charge*
+each payment settled. The app does not know, because it never asked: payments are
+recorded against the **account**, not against an invoice. A farmer hands over
+₹2,000; they do not say which bill it clears. That is how a bahi-khata works and
+it is not going to change.
+
+So something has to decide, and the decision is **FIFO: the oldest open charge is
+settled first**, with a payment spilling into the next charge when it more than
+covers one.
+
+### Why FIFO
+
+- **It matches what shopkeepers already believe.** Ask any Kendra owner what a
+  payment "goes against" and they will say the oldest bill. The alternative
+  (newest-first / LIFO) would show a farmer's oldest debt ageing into 90+ while
+  they are visibly paying every month — the numbers would look like an accusation.
+- **It is the least generous reading that is still fair**, which matters because
+  these numbers drive who gets a phone call. FIFO retires old debt as fast as
+  possible, so nobody is chased for a bill they have effectively already paid.
+- **It is explainable in one sentence at the counter**: "your ₹2,000 went against
+  the oldest bill first." A shopkeeper who cannot explain a number will not trust
+  it, and a number nobody trusts does not get acted on.
+
+### Why it is derived and not stored
+
+The allocation is recomputed from `ledger_entries` on every read
+(`lib/features/khata/domain/aging.dart`, a pure function). Nothing about ageing
+is persisted. This follows CLAUDE.md §4 — balances are always derived — and it
+matters more here than usual: an allocation table would be a *second* source of
+truth about money, one that could drift from the ledger after a reversal, a
+back-dated entry, or a sync merge. Re-deriving means the ledger stays the only
+thing that can be wrong.
+
+The cost is CPU per read, over a few hundred entries per customer. That is
+nothing, and it buys an invariant the tests assert directly: **buckets minus
+unapplied credit always equals the plain ledger sum.** If those two ever disagree,
+the code is wrong, not the data.
+
+### The rules, precisely
+
+- **Charges** are positive entries (`debit`, `opening`, positive `adjustment`).
+  **Payments** are negative ones (`credit`, negative `adjustment`).
+- Entries are ordered by `entry_date`, then `id`, so the result never depends on
+  insertion order. A payment dated *before* a charge still pays it — farmers pay
+  in advance before a season, and that money is theirs to spend on later charges.
+- **Bucket boundaries are inclusive at the top**: exactly 30 days is `0–30`,
+  exactly 60 is `31–60`, exactly 90 is `61–90`. Only strictly more than 90 is
+  `90+`. A future-dated charge ages to 0, never negative.
+- **Credit that cannot be matched to a charge is an advance**, reported
+  separately and **never counted as overdue**. A customer holding an advance is
+  not chased — the tests pin this, because it is the mistake that would most
+  damage trust.
+- **"Overdue" is configuration, not a constant** (`ConfigKeys.overdueAfterDays`,
+  default 30). Some Kendras extend a whole season. CLAUDE.md §8.
+
+### What we did NOT do
+
+*Ask the shopkeeper to allocate each payment.* It is more accurate and it is what
+accounting software does. Rejected: it puts a data-entry burden at the exact
+moment a farmer is standing at the counter with cash, which is when the app must
+be fastest. Revisit only if a shop asks for it.
+
+## 19. Follow-up state is mutable, and deliberately not in the ledger
+**Decided 2026-07-31.** Promise-to-pay dates and collection notes live in
+`customer_followups`, a normal master-style table with `store_id`, timestamps and
+soft-delete.
+
+This is mutable data and that is correct: a promise that slips must be editable,
+whereas a ledger row must never be (CLAUDE.md §4). Mixing them would have forced
+one of two bad outcomes — either follow-up notes become immutable and the shop
+accumulates a pile of stale promises it cannot correct, or `ledger_entries`
+becomes updatable and the entire immutability guarantee collapses to serve a
+sticky note.
+
+One live row per customer (unique on `customer_id`): the shopkeeper tracks *the
+next promise*, not a history of them. `test/collections_test.dart` asserts that
+saving and clearing a follow-up leaves both the customer's outstanding balance
+and the ledger row count untouched.

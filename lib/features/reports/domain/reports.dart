@@ -57,6 +57,8 @@ class DashboardSummary {
     required this.paymentsReceivedPaise,
     required this.totalOutstandingPaise,
     this.totalPayablePaise = 0,
+    this.totalOverduePaise = 0,
+    this.customersPast90 = 0,
     required this.billCount,
     this.lowStock = const [],
     this.nearExpiry = const [],
@@ -79,6 +81,13 @@ class DashboardSummary {
   /// (docs/DECISIONS.md §17).
   final int totalPayablePaise;
 
+  /// Outstanding older than the configured threshold, across all customers.
+  /// Derived by the FIFO allocation in khata/domain/aging.dart.
+  final int totalOverduePaise;
+
+  /// How many customers have anything in the 90+ bucket.
+  final int customersPast90;
+
   final int billCount;
 
   /// Carried on the summary rather than fetched separately by the widget: a
@@ -96,6 +105,7 @@ class DashboardSummary {
   Money get paymentsReceived => Money(paymentsReceivedPaise);
   Money get totalOutstanding => Money(totalOutstandingPaise);
   Money get totalPayable => Money(totalPayablePaise);
+  Money get totalOverdue => Money(totalOverduePaise);
   Money get totalSales => Money(totalSalesPaise);
 
   static const empty = DashboardSummary(

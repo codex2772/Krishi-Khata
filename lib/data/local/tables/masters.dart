@@ -166,3 +166,29 @@ class Licenses extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Collections follow-up for one customer: the next promise-to-pay date and a
+/// free-text note.
+///
+/// Mutable by design and deliberately NOT in `ledger_entries` — a promise that
+/// slips must be editable, and a ledger row must never be (CLAUDE.md §4). One
+/// live row per customer: the shopkeeper tracks the next promise, not a history.
+class CustomerFollowups extends Table {
+  @override
+  String get tableName => 'customer_followups';
+
+  TextColumn get id => text()();
+  TextColumn get storeId => text().named('store_id')();
+  TextColumn get customerId => text().named('customer_id')();
+
+  /// `YYYY-MM-DD` — a calendar date, like every other business date.
+  TextColumn get promiseDate => text().named('promise_date').nullable()();
+  TextColumn get note => text().nullable()();
+
+  TextColumn get createdAt => text().named('created_at')();
+  TextColumn get updatedAt => text().named('updated_at')();
+  TextColumn get deletedAt => text().named('deleted_at').nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

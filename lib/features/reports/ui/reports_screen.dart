@@ -10,6 +10,7 @@ import '../../../ui/widgets/amount_text.dart';
 import '../../../ui/widgets/grid.dart';
 import '../../../ui/widgets/status_pill.dart';
 import '../../dashboard/ui/dashboard_screen.dart' show ReportKind;
+import '../../khata/data/collections_repository.dart';
 import '../data/reports_repository.dart';
 import '../domain/reports.dart';
 
@@ -66,6 +67,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   static String _baseName(ReportKind kind) => switch (kind) {
         ReportKind.dayBook => 'day-book',
         ReportKind.outstanding => 'outstanding',
+        ReportKind.aging => 'aging-summary',
         ReportKind.nearExpiry => 'near-expiry',
         ReportKind.fcoRegister => 'fco-stock-register',
       };
@@ -73,6 +75,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   String _title(AppLocalizations l10n, ReportKind kind) => switch (kind) {
         ReportKind.dayBook => l10n.reportDayBook,
         ReportKind.outstanding => l10n.reportOutstanding,
+        ReportKind.aging => l10n.reportAging,
         ReportKind.nearExpiry => l10n.reportNearExpiry,
         ReportKind.fcoRegister => l10n.reportFcoRegister,
       };
@@ -135,6 +138,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ReportKind.outstanding => _OutstandingView(
             onCsv: (rows) => _csvRows = rows,
           ),
+        ReportKind.aging => _AgingView(onCsv: (rows) => _csvRows = rows),
         ReportKind.nearExpiry => _NearExpiryView(
             onCsv: (rows) => _csvRows = rows,
           ),
@@ -422,6 +426,139 @@ class _OutstandingView extends StatelessWidget {
               ),
             ),
             _TotalsBar(entries: [(l10n.totalUdhaar, Money(total))]),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// --- Aging summary ----------------------------------------------------------
+
+class _AgingView extends StatelessWidget {
+  const _AgingView({required this.onCsv});
+
+  final ValueChanged<List<List<String>>> onCsv;
+
+  Future<AgingSummary> _load(BuildContext context) async {
+    final scope = AppScope.of(context);
+    final days = await scope.config.getInt(ConfigKeys.overdueAfterDays) ?? 30;
+    return scope.reports.agingSummary(overdueAfterDays: days);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
+
+    return FutureBuilder<AgingSummary>(
+      future: _load(context),
+      builder: (context, snapshot) {
+        final data = snapshot.data ?? AgingSummary.empty;
+        final rows = data.rows;
+
+        onCsv([
+          [
+            l10n.colCustomer,
+            l10n.colVillage,
+            l10n.colPhone,
+            l10n.bucket0to30,
+            l10n.bucket31to60,
+            l10n.bucket61to90,
+            l10n.bucket90plus,
+            l10n.advanceHeld,
+            l10n.colOutstanding,
+          ],
+          for (final r in rows)
+            [
+              r.customer.name,
+              r.customer.village ?? '',
+              r.customer.phone ?? '',
+              Money(r.aging.buckets.days0to30).format(symbol: false),
+              Money(r.aging.buckets.days31to60).format(symbol: false),
+              Money(r.aging.buckets.days61to90).format(symbol: false),
+              Money(r.aging.buckets.days90plus).format(symbol: false),
+              Money(r.aging.buckets.unappliedCreditPaise).format(symbol: false),
+              Money(r.outstandingPaise).format(symbol: false),
+            ],
+          [
+            l10n.totalsLabel,
+            '',
+            '',
+            Money(data.buckets.days0to30).format(symbol: false),
+            Money(data.buckets.days31to60).format(symbol: false),
+            Money(data.buckets.days61to90).format(symbol: false),
+            Money(data.buckets.days90plus).format(symbol: false),
+            Money(data.buckets.unappliedCreditPaise).format(symbol: false),
+            Money(data.totalOutstandingPaise).format(symbol: false),
+          ],
+        ]);
+
+        if (rows.isEmpty) return _Empty(message: l10n.noCustomers);
+
+        return Column(
+          children: [
+            KGridHeader(cells: [
+              KHeaderCell(l10n.colCustomer),
+              KHeaderCell(l10n.bucket0to30, width: 118, align: TextAlign.right),
+              KHeaderCell(l10n.bucket31to60,
+                  width: 118, align: TextAlign.right),
+              KHeaderCell(l10n.bucket61to90,
+                  width: 118, align: TextAlign.right),
+              KHeaderCell(l10n.bucket90plus,
+                  width: 118, align: TextAlign.right),
+              KHeaderCell(l10n.colOutstanding,
+                  width: 140, align: TextAlign.right, rule: true),
+            ]),
+            Expanded(
+              child: ListView.builder(
+                itemCount: rows.length,
+                itemBuilder: (context, i) {
+                  final r = rows[i];
+                  final b = r.aging.buckets;
+                  return KGridRow(children: [
+                    kCell(
+                        Text(r.customer.name, overflow: TextOverflow.ellipsis)),
+                    kCell(Text(Money(b.days0to30).format(symbol: false)),
+                        width: 118, align: Alignment.centerRight),
+                    kCell(Text(Money(b.days31to60).format(symbol: false)),
+                        width: 118, align: Alignment.centerRight),
+                    kCell(Text(Money(b.days61to90).format(symbol: false)),
+                        width: 118, align: Alignment.centerRight),
+                    kCell(
+                      Text(
+                        Money(b.days90plus).format(symbol: false),
+                        // The oldest bucket is the one that costs a shop money;
+                        // it gets the loudest token when it is not empty.
+                        style: b.days90plus > 0
+                            ? theme.textTheme.bodyMedium
+                                ?.copyWith(color: khata.overdue)
+                            : null,
+                      ),
+                      width: 118,
+                      align: Alignment.centerRight,
+                    ),
+                    kCell(
+                      AmountText(Money(r.outstandingPaise),
+                          tone: r.outstandingPaise > 0
+                              ? AmountTone.owed
+                              : AmountTone.received),
+                      width: 140,
+                      align: Alignment.centerRight,
+                      rule: true,
+                    ),
+                  ]);
+                },
+              ),
+            ),
+            _TotalsBar(entries: [
+              (l10n.bucket0to30, Money(data.buckets.days0to30)),
+              (l10n.bucket31to60, Money(data.buckets.days31to60)),
+              (l10n.bucket61to90, Money(data.buckets.days61to90)),
+              (l10n.bucket90plus, Money(data.buckets.days90plus)),
+              (l10n.totalUdhaar, Money(data.totalOutstandingPaise)),
+            ]),
           ],
         );
       },

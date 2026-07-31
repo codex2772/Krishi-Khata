@@ -3,6 +3,15 @@
 **Date:** 2026-07-31
 **Branch inspected:** `feat/ui-design-system` @ `fc0ef4e` (working tree clean)
 
+> **Superseded in part by `feat/aging-collections` (2026-07-31).** Khata now shows how
+> OLD a debt is, not just how big: 0-30/31-60/61-90/90+ buckets derived by a pure FIFO
+> allocation (`khata/domain/aging.dart`), a "call these today" collections list with
+> one-tap call/WhatsApp, promise-to-pay follow-up state in its own table, an aging
+> summary report with CSV export, and overdue + past-90 on the dashboard. The allocation
+> rule is documented in `docs/DECISIONS.md` §18 because shopkeepers are shown these
+> numbers and must be able to reason about them. Test count 168 → 201.
+> **§2 unchanged: still 0% device-verified on Windows.**
+>
 > **Superseded in part by `feat/supplier-ledger` (2026-07-31).** The payables side now
 > exists: supplier master CRUD, suppliers attached to stock-in, purchases on credit
 > writing a THIRD append-only ledger (`supplier_ledger_entries`), supplier statements,

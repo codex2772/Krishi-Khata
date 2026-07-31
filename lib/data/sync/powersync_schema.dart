@@ -66,6 +66,18 @@ const schema = Schema([
   ], indexes: [
     Index('customers_store', [IndexedColumn('store_id')]),
   ]),
+  Table('customer_followups', [
+    Column.text('store_id'),
+    Column.text('customer_id'),
+    Column.text('promise_date'),
+    Column.text('note'),
+    Column.text('created_at'),
+    Column.text('updated_at'),
+    Column.text('deleted_at'),
+  ], indexes: [
+    Index('customer_followups_customer', [IndexedColumn('customer_id')]),
+    Index('customer_followups_store', [IndexedColumn('store_id')]),
+  ]),
   Table('suppliers', [
     Column.text('store_id'),
     Column.text('name'),
