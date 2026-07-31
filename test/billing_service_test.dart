@@ -97,7 +97,8 @@ void main() {
 
   test('credit sale: signed DEBIT ledger entry equals the payable', () async {
     final s = await seedStocked();
-    final customerId = await h.customers.create(const CustomerDraft(name: 'Ram'));
+    final customerId =
+        await h.customers.create(const CustomerDraft(name: 'Ram'));
 
     final result = await h.billing.recordSale(SaleRequest(
       customerId: customerId,
@@ -255,12 +256,13 @@ void main() {
     final s = await seedStocked(subsidized: true);
     final bos = RegExp(r'^INV-[0-9A-Z]{4}-\d{5}$');
 
-    Future<String> normalSale() async => (await h.billing.recordSale(SaleRequest(
+    Future<String> normalSale() async =>
+        (await h.billing.recordSale(SaleRequest(
           paymentType: PaymentType.cash,
           amountPaidPaise: 120000,
           lines: [line(s.productId, s.batchId)],
         )))
-        .invoiceNo;
+            .invoiceNo;
 
     Future<String> posCapture() async =>
         (await h.billing.recordSubsidizedPosSale(

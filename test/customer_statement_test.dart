@@ -7,12 +7,13 @@ import 'package:krishi_khata/features/khata/ui/customer_statement_screen.dart';
 import 'support/harness.dart';
 
 void main() {
-  testWidgets('statement shows a running balance and recording a payment '
+  testWidgets(
+      'statement shows a running balance and recording a payment '
       'reduces outstanding', (tester) async {
     final h = await newHarness();
     final id = await h.customers.create(const CustomerDraft(name: 'Ram'));
-    await h.ledger
-        .recordOpeningFor(customerId: id, amountPaise: 100000, date: '2026-07-01');
+    await h.ledger.recordOpeningFor(
+        customerId: id, amountPaise: 100000, date: '2026-07-01');
     final customer = (await h.customers.getById(id))!;
 
     await tester
@@ -39,12 +40,13 @@ void main() {
     await h.close();
   });
 
-  testWidgets('reversing a charge from the statement corrects it via a new '
+  testWidgets(
+      'reversing a charge from the statement corrects it via a new '
       'entry', (tester) async {
     final h = await newHarness();
     final id = await h.customers.create(const CustomerDraft(name: 'Sita'));
-    await h.ledger
-        .recordOpeningFor(customerId: id, amountPaise: 80000, date: '2026-07-01');
+    await h.ledger.recordOpeningFor(
+        customerId: id, amountPaise: 80000, date: '2026-07-01');
     final customer = (await h.customers.getById(id))!;
 
     await tester

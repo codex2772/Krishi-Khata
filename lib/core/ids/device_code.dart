@@ -17,7 +17,8 @@ class DeviceCode {
   /// device-count reality of one shop).
   static String generate([Random? random]) {
     final r = random ?? Random.secure();
-    return List.generate(4, (_) => _alphabet[r.nextInt(_alphabet.length)]).join();
+    return List.generate(4, (_) => _alphabet[r.nextInt(_alphabet.length)])
+        .join();
   }
 }
 

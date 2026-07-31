@@ -194,7 +194,8 @@ class _CustomerTile extends StatelessWidget {
       if ((c.village ?? '').isNotEmpty) c.village!,
       if ((c.phone ?? '').isNotEmpty) c.phone!,
     ].join('  ·  ');
-    final initial = c.name.trim().isEmpty ? '?' : c.name.trim()[0].toUpperCase();
+    final initial =
+        c.name.trim().isEmpty ? '?' : c.name.trim()[0].toUpperCase();
 
     return ListTile(
       leading: CircleAvatar(
@@ -204,7 +205,9 @@ class _CustomerTile extends StatelessWidget {
         child: Text(
           initial,
           style: theme.textTheme.titleSmall?.copyWith(
-            color: row.owes ? khata.onOwedContainer : theme.colorScheme.onSurfaceVariant,
+            color: row.owes
+                ? khata.onOwedContainer
+                : theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ),
@@ -215,7 +218,8 @@ class _CustomerTile extends StatelessWidget {
           ? AmountText(
               Money(row.outstandingPaise),
               tone: AmountTone.owed,
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             )
           : Row(
               mainAxisSize: MainAxisSize.min,

@@ -13,7 +13,8 @@ class Purchases extends Table {
   TextColumn get storeId => text().named('store_id')();
   TextColumn get supplierId => text().named('supplier_id').nullable()();
 
-  TextColumn get supplierInvoiceNo => text().named('supplier_invoice_no').nullable()();
+  TextColumn get supplierInvoiceNo =>
+      text().named('supplier_invoice_no').nullable()();
   TextColumn get purchaseDate => text().named('purchase_date')();
   IntColumn get totalPaise => integer().named('total_paise')();
 

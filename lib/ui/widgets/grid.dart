@@ -28,17 +28,24 @@ class KGridHeader extends StatelessWidget {
     final style = theme.textTheme.labelSmall;
     Widget cell(KHeaderCell c) {
       final inner = Container(
-        alignment:
-            c.align == TextAlign.right ? Alignment.centerRight : Alignment.centerLeft,
+        alignment: c.align == TextAlign.right
+            ? Alignment.centerRight
+            : Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(horizontal: AppDimens.xs + 2),
         decoration: c.rule
             ? BoxDecoration(
-                border: Border(left: BorderSide(color: theme.colorScheme.outline)))
+                border:
+                    Border(left: BorderSide(color: theme.colorScheme.outline)))
             : null,
         child: Text(c.label,
-            style: style, textAlign: c.align, maxLines: 1, overflow: TextOverflow.ellipsis),
+            style: style,
+            textAlign: c.align,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis),
       );
-      return c.width == null ? Expanded(child: inner) : SizedBox(width: c.width, child: inner);
+      return c.width == null
+          ? Expanded(child: inner)
+          : SizedBox(width: c.width, child: inner);
     }
 
     return Container(
@@ -71,8 +78,9 @@ class KGridRow extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(minHeight: minHeight),
       decoration: BoxDecoration(
-        border:
-            Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+        border: Border(
+            bottom: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: AppDimens.m - 6),
       child: Row(children: children),
@@ -89,15 +97,19 @@ Widget kCell(Widget child,
   final inner = Builder(builder: (context) {
     return Container(
       alignment: align,
-      padding: const EdgeInsets.symmetric(horizontal: AppDimens.xs + 2, vertical: 6),
+      padding:
+          const EdgeInsets.symmetric(horizontal: AppDimens.xs + 2, vertical: 6),
       decoration: rule
           ? BoxDecoration(
               border: Border(
                   left: BorderSide(
-                      color: ruleColor ?? Theme.of(context).colorScheme.outline)))
+                      color:
+                          ruleColor ?? Theme.of(context).colorScheme.outline)))
           : null,
       child: child,
     );
   });
-  return width == null ? Expanded(child: inner) : SizedBox(width: width, child: inner);
+  return width == null
+      ? Expanded(child: inner)
+      : SizedBox(width: width, child: inner);
 }

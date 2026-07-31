@@ -47,7 +47,8 @@ void main() {
         isFalse,
       );
       expect(
-        AppendOnlyGuard.isBlockedStatement('DELETE FROM sale_items WHERE id = ?'),
+        AppendOnlyGuard.isBlockedStatement(
+            'DELETE FROM sale_items WHERE id = ?'),
         isFalse,
       );
     });

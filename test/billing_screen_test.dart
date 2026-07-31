@@ -30,7 +30,8 @@ void main() {
     return (h, pid);
   }
 
-  testWidgets('scan → cash sale writes stock-out, no khata, shows a GST-free '
+  testWidgets(
+      'scan → cash sale writes stock-out, no khata, shows a GST-free '
       'Bill of Supply', (tester) async {
     final (h, pid) = await seed('8901');
     await tester.pumpWidget(wrapPushed(h, const BillingScreen()));

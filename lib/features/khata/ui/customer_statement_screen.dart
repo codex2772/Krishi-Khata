@@ -201,7 +201,9 @@ class _OutstandingHeader extends StatelessWidget {
         final label = owed < 0 ? l10n.advanceLabel : l10n.outstanding;
         final bg = owed > 0
             ? khata.owedContainer
-            : (owed < 0 ? khata.receivedContainer : theme.colorScheme.surfaceContainer);
+            : (owed < 0
+                ? khata.receivedContainer
+                : theme.colorScheme.surfaceContainer);
 
         return Container(
           width: double.infinity,

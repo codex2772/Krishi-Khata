@@ -110,13 +110,12 @@ class ProductRepository {
       .get();
 
   /// Exact barcode lookup within the store (for barcode-wedge scanning).
-  Future<Product?> getByBarcode(String code) =>
-      (_db.select(_db.products)
-            ..where((t) =>
-                t.storeId.equals(storeId) &
-                t.deletedAt.isNull() &
-                t.barcode.equals(code)))
-          .getSingleOrNull();
+  Future<Product?> getByBarcode(String code) => (_db.select(_db.products)
+        ..where((t) =>
+            t.storeId.equals(storeId) &
+            t.deletedAt.isNull() &
+            t.barcode.equals(code)))
+      .getSingleOrNull();
 
   /// Live, filtered product list. [query] matches name / name_hi / hsn / barcode.
   Stream<List<Product>> watch({String query = ''}) {

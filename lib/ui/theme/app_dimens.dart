@@ -15,7 +15,8 @@ abstract final class AppDimens {
 
   // Screen padding — tighter than Material's default 16.
   static const EdgeInsets screenPad = EdgeInsets.all(m);
-  static const EdgeInsets rowPad = EdgeInsets.symmetric(horizontal: m, vertical: s);
+  static const EdgeInsets rowPad =
+      EdgeInsets.symmetric(horizontal: m, vertical: s);
   static const EdgeInsets fieldPad =
       EdgeInsets.symmetric(horizontal: m, vertical: s);
 
@@ -24,8 +25,10 @@ abstract final class AppDimens {
   static const double radiusM = 10;
   static const double radiusL = 14;
 
-  static const BorderRadius cardRadius = BorderRadius.all(Radius.circular(radiusM));
-  static const BorderRadius pillRadius = BorderRadius.all(Radius.circular(radiusS));
+  static const BorderRadius cardRadius =
+      BorderRadius.all(Radius.circular(radiusM));
+  static const BorderRadius pillRadius =
+      BorderRadius.all(Radius.circular(radiusS));
 
   // Dense control heights.
   static const double appBarHeight = 46;

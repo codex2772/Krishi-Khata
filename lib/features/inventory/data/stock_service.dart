@@ -80,7 +80,8 @@ class StockService {
 
       var total = 0;
       for (final line in lines) {
-        total += lineAmountPaise(Quantity(line.qtyMilli), line.purchasePricePaise);
+        total +=
+            lineAmountPaise(Quantity(line.qtyMilli), line.purchasePricePaise);
       }
 
       await _db.into(_db.purchases).insert(PurchasesCompanion.insert(
@@ -96,7 +97,9 @@ class StockService {
 
       for (final line in lines) {
         final batchId = Ids.newId();
-        await _db.into(_db.productBatches).insert(ProductBatchesCompanion.insert(
+        await _db
+            .into(_db.productBatches)
+            .insert(ProductBatchesCompanion.insert(
               id: batchId,
               storeId: storeId,
               productId: line.productId,

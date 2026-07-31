@@ -66,7 +66,8 @@ class _StockInScreenState extends State<StockInScreen> {
     final entered = Quantity.parse(_qty.text).milli;
     if (_inPacks && _selected?.packSizeMilli != null) {
       // packs → base units, exact integer math (CLAUDE.md §2).
-      return Rounding.divRound(entered * _selected!.packSizeMilli!, Quantity.scale);
+      return Rounding.divRound(
+          entered * _selected!.packSizeMilli!, Quantity.scale);
     }
     return entered;
   }
@@ -107,18 +108,18 @@ class _StockInScreenState extends State<StockInScreen> {
       return;
     }
     await AppScope.of(context).stock.recordStockIn(
-          lines: [
-            for (final l in _lines)
-              StockInLine(
-                productId: l.product.id,
-                batchNumber: l.batchNumber,
-                expiryDate: l.expiryDate,
-                qtyMilli: l.qtyMilli,
-                purchasePricePaise: l.pricePaise,
-                gstRateBp: l.product.gstRateBp,
-              ),
-          ],
-        );
+      lines: [
+        for (final l in _lines)
+          StockInLine(
+            productId: l.product.id,
+            batchNumber: l.batchNumber,
+            expiryDate: l.expiryDate,
+            qtyMilli: l.qtyMilli,
+            purchasePricePaise: l.pricePaise,
+            gstRateBp: l.product.gstRateBp,
+          ),
+      ],
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(l10n.stockInSaved)));

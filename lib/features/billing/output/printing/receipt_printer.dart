@@ -34,7 +34,8 @@ class PrintResult {
   bool get ok => outcome == PrintOutcome.printed;
 
   @override
-  String toString() => 'PrintResult($outcome, target: $target, detail: $detail)';
+  String toString() =>
+      'PrintResult($outcome, target: $target, detail: $detail)';
 }
 
 /// Sends already-encoded ESC/POS bytes to a physical device.

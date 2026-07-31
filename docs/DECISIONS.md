@@ -115,3 +115,45 @@ for using the app would quietly convert an offline-first product into an online
 one. Trade-off accepted: a shopkeeper can run for weeks without signing in and
 therefore without cloud backup — the Settings → Sync section states the current
 state plainly so it is visible rather than silent.
+
+## 10. Reports are read-models, not stored tables
+**Decided 2026-07-31.** The dashboard, day book, outstanding summary, near-expiry
+list and FCO stock register are all SQL projections computed on read
+(`lib/features/reports/data/reports_repository.dart`). Nothing is materialised,
+cached or summarised into a table — consistent with CLAUDE.md §4 (balances are
+always derived).
+
+The FCO register in particular is `stock_movements` read a particular way:
+opening = Σ before the period, receipts = Σ positive inside it, issues = Σ
+negative inside it, closing = opening + receipts − issues. `reports_test.dart`
+asserts that closing **equals the derived on-hand stock**, which is what makes the
+statutory register trustworthy rather than a separate thing to reconcile.
+
+One deviation worth naming: today's **cash vs credit split reads `sales`, not
+`ledger_entries`**. The khata ledger only ever records the credit half of a sale
+— that is what a khata is — so the cash half has to come from the sale document.
+The outstanding total does come from the ledger. A test asserts the two agree.
+
+## 11. FCO register layout is configuration
+Inspectors' expected format varies by state, so the register's shape is settings,
+not code (CLAUDE.md §8): `fco_group_by_batch`, `fco_show_opening`,
+`fco_show_expiry`, `fco_show_supplier`, `fco_title`. Defaults are batch-wise with
+opening + expiry, supplier off — **placeholders to confirm against the pilot
+state's actual form**, not researched truth.
+
+## 12. Backup is local-first, and the folder is typed, not picked
+**Decided 2026-07-31.** Backup writes a `VACUUM INTO` SQLite snapshot plus CSV of
+both append-only ledgers, on app close and on demand, with the last-backup time on
+the dashboard. It requires **no cloud, no sign-in and no account**, which is the
+point: §9 leaves a shop on "Continue offline" syncing nothing, so this is the
+actual safety net.
+
+`VACUUM INTO` rather than a file copy because copying a live SQLite database can
+capture a half-written WAL and restore to a corrupt file. CSV alongside the
+snapshot because a backup only the app can read is a weak backup.
+
+**The folder is a text field in Settings, not a native folder picker.** A picker
+means another platform plugin that cannot be verified without the Windows runner,
+and backup is the one feature that must work when everything else does not. It
+defaults to `Documents/Krishi Khata Backups`, so a shop that never opens Settings
+still gets backups. Revisit once the Windows build is proven.

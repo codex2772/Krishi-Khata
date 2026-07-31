@@ -51,13 +51,14 @@ void main() {
   testWidgets('Inventory renders in Hindi without clipping', (tester) async {
     await desktop(tester);
     final h = await seed();
-    await tester.pumpWidget(
-        wrapScreen(h, const InventoryScreen(), locale: hi, theme: AppTheme.light()));
+    await tester.pumpWidget(wrapScreen(h, const InventoryScreen(),
+        locale: hi, theme: AppTheme.light()));
     await tester.pumpAndSettle();
 
     // 'स्टॉक' is both the screen title (Inventory) and the Stock column header,
     // so scope the assertion to the app bar.
-    expect(find.widgetWithText(AppBar, 'स्टॉक'), findsOneWidget); // inventoryTitle
+    expect(
+        find.widgetWithText(AppBar, 'स्टॉक'), findsOneWidget); // inventoryTitle
     expect(find.text('यूरिया ४५ किग्रा'), findsOneWidget); // Hindi product name
     expect(tester.takeException(), isNull); // no RenderFlex overflow
     await h.close();
@@ -66,12 +67,13 @@ void main() {
   testWidgets('Khata list renders in Hindi without clipping', (tester) async {
     await desktop(tester);
     final h = await seed();
-    final id = await h.customers.create(
-        const CustomerDraft(name: 'रमेश पाटील', village: 'शिरूर'));
-    await h.ledger.recordOpeningFor(customerId: id, amountPaise: 12500000); // ₹1,25,000
+    final id = await h.customers
+        .create(const CustomerDraft(name: 'रमेश पाटील', village: 'शिरूर'));
+    await h.ledger
+        .recordOpeningFor(customerId: id, amountPaise: 12500000); // ₹1,25,000
 
-    await tester.pumpWidget(
-        wrapScreen(h, const KhataListScreen(), locale: hi, theme: AppTheme.light()));
+    await tester.pumpWidget(wrapScreen(h, const KhataListScreen(),
+        locale: hi, theme: AppTheme.light()));
     await tester.pumpAndSettle();
 
     expect(find.text('कुल उधार'.toUpperCase()), findsOneWidget); // banner label
@@ -86,12 +88,13 @@ void main() {
       (tester) async {
     await desktop(tester);
     final h = await seed();
-    final id = await h.customers.create(
-        const CustomerDraft(name: 'सीता देवी', village: 'बारामती'));
+    final id = await h.customers
+        .create(const CustomerDraft(name: 'सीता देवी', village: 'बारामती'));
     await h.ledger.recordOpeningFor(customerId: id, amountPaise: 80000);
     final customer = (await h.customers.getById(id))!;
 
-    await tester.pumpWidget(wrapPushed(h, CustomerStatementScreen(customer: customer),
+    await tester.pumpWidget(wrapPushed(
+        h, CustomerStatementScreen(customer: customer),
         locale: hi, theme: AppTheme.light()));
     await tester.pumpAndSettle();
 
@@ -109,8 +112,8 @@ void main() {
   testWidgets('Billing renders in Hindi without clipping', (tester) async {
     await desktop(tester);
     final h = await seed();
-    await tester.pumpWidget(
-        wrapScreen(h, const BillingScreen(), locale: hi, theme: AppTheme.light()));
+    await tester.pumpWidget(wrapScreen(h, const BillingScreen(),
+        locale: hi, theme: AppTheme.light()));
     await tester.pumpAndSettle();
 
     expect(find.text('नया बिल'), findsOneWidget); // billingTitle

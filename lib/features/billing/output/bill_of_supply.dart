@@ -128,12 +128,11 @@ Future<BillOfSupply> buildBillOfSupply(
   required String scheme,
   required SaleResult result,
 }) async {
-  final sale =
-      await (db.select(db.sales)..where((t) => t.id.equals(result.saleId)))
-          .getSingle();
-  final store =
-      await (db.select(db.stores)..where((t) => t.id.equals(storeId)))
-          .getSingleOrNull();
+  final sale = await (db.select(db.sales)
+        ..where((t) => t.id.equals(result.saleId)))
+      .getSingle();
+  final store = await (db.select(db.stores)..where((t) => t.id.equals(storeId)))
+      .getSingleOrNull();
 
   Customer? customer;
   if (result.customerId != null) {

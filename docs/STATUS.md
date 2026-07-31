@@ -3,6 +3,13 @@
 **Date:** 2026-07-31
 **Branch inspected:** `feat/ui-design-system` @ `fc0ef4e` (working tree clean)
 
+> **Superseded in part by `feat/dashboard-reports-backup` (2026-07-31).** That branch
+> builds the missing MVP scope this report scored at 0–5%: the **dashboard** (now home),
+> all four **reports** (day book, outstanding summary, near-expiry, and the FCO stock
+> register — §1.5's "not one line written"), **local backup** (MVP bullet 6), and a real
+> **nav shell** replacing the Inventory app-bar icons. Test count 94 → 141.
+> **§2 is still unchanged: nothing compiled or run on Windows, still 0% device-verified.**
+>
 > **Superseded in part by `feat/wire-up-gaps` (2026-07-31).** That branch closes the
 > "looks finished but isn't wired" gaps this report identified: the app now calls
 > `connect()` after a real sign-in (gates 3 + 4), a sign-in screen exists, WhatsApp

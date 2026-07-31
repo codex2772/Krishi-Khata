@@ -27,8 +27,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _serialPort = TextEditingController();
   final _baudRate = TextEditingController();
 
+  final _backupFolder = TextEditingController();
+  final _fcoTitle = TextEditingController();
+
   String _scheme = 'composition';
   String? _language; // null = follow system
+  bool _backupOnExit = true;
+  bool _fcoGroupByBatch = true;
+  bool _fcoShowOpening = true;
+  bool _fcoShowExpiry = true;
+  bool _fcoShowSupplier = false;
   bool _loaded = false;
 
   @override
@@ -47,6 +55,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _printerName.dispose();
     _serialPort.dispose();
     _baudRate.dispose();
+    _backupFolder.dispose();
+    _fcoTitle.dispose();
     super.dispose();
   }
 
@@ -59,6 +69,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final port = await config.getString(ConfigKeys.printerSerialPort);
     final baud = await config.getString(ConfigKeys.printerBaudRate);
     final language = await config.getString(ConfigKeys.language);
+    final backupFolder = await config.getString(ConfigKeys.backupFolder);
+    final onExit = await config.getBool(ConfigKeys.backupOnExit);
+    final byBatch = await config.getBool(ConfigKeys.fcoGroupByBatch);
+    final showOpening = await config.getBool(ConfigKeys.fcoShowOpening);
+    final showExpiry = await config.getBool(ConfigKeys.fcoShowExpiry);
+    final showSupplier = await config.getBool(ConfigKeys.fcoShowSupplier);
+    final fcoTitle = await config.getString(ConfigKeys.fcoTitle);
     if (!mounted) return;
     setState(() {
       _scheme = scheme == 'regular' ? 'regular' : 'composition';
@@ -68,8 +85,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _serialPort.text = port ?? '';
       _baudRate.text = baud ?? '';
       _language = (language == 'en' || language == 'hi') ? language : null;
+      _backupFolder.text = backupFolder ?? '';
+      _backupOnExit = onExit ?? true;
+      _fcoGroupByBatch = byBatch ?? true;
+      _fcoShowOpening = showOpening ?? true;
+      _fcoShowExpiry = showExpiry ?? true;
+      _fcoShowSupplier = showSupplier ?? false;
+      _fcoTitle.text = fcoTitle ?? '';
     });
   }
+
+  static String _flag(bool v) => v ? '1' : '0';
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
@@ -83,6 +109,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await config.setString(
         ConfigKeys.printerSerialPort, _serialPort.text.trim());
     await config.setString(ConfigKeys.printerBaudRate, _baudRate.text.trim());
+    await config.setString(ConfigKeys.backupFolder, _backupFolder.text.trim());
+    await config.setString(ConfigKeys.backupOnExit, _flag(_backupOnExit));
+    await config.setString(ConfigKeys.fcoGroupByBatch, _flag(_fcoGroupByBatch));
+    await config.setString(ConfigKeys.fcoShowOpening, _flag(_fcoShowOpening));
+    await config.setString(ConfigKeys.fcoShowExpiry, _flag(_fcoShowExpiry));
+    await config.setString(ConfigKeys.fcoShowSupplier, _flag(_fcoShowSupplier));
+    await config.setString(ConfigKeys.fcoTitle, _fcoTitle.text.trim());
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(l10n.settingsSaved)));
@@ -97,7 +130,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await controller.setLanguage(code);
     } else {
       // No live locale scope (e.g. an isolated test): still persist the choice.
-      await AppScope.of(context).config.setString(ConfigKeys.language, code ?? '');
+      await AppScope.of(context)
+          .config
+          .setString(ConfigKeys.language, code ?? '');
     }
   }
 
@@ -141,7 +176,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onSelectionChanged: (s) =>
                 _setLanguage(s.first.isEmpty ? null : s.first),
           ),
-
           _Section(title: l10n.settingsSectionBilling),
           SegmentedButton<String>(
             key: const Key('settings-scheme'),
@@ -179,7 +213,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               helperMaxLines: 2,
             ),
           ),
-
           _Section(title: l10n.settingsSectionPrinting),
           TextField(
             key: const Key('settings-printer-name'),
@@ -207,7 +240,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
             keyboardType: TextInputType.number,
             decoration: InputDecoration(labelText: l10n.settingsBaudRate),
           ),
-
+          _Section(title: l10n.settingsSectionBackup),
+          TextField(
+            key: const Key('settings-backup-folder'),
+            controller: _backupFolder,
+            decoration: InputDecoration(
+              labelText: l10n.settingsBackupFolder,
+              helperText: l10n.settingsBackupFolderHint,
+              helperMaxLines: 3,
+            ),
+          ),
+          SwitchListTile(
+            key: const Key('settings-backup-on-exit'),
+            contentPadding: EdgeInsets.zero,
+            value: _backupOnExit,
+            title: Text(l10n.settingsBackupOnExit,
+                style: theme.textTheme.bodyMedium),
+            onChanged: (v) => setState(() => _backupOnExit = v),
+          ),
+          _Section(title: l10n.settingsSectionFco),
+          Text(l10n.settingsFcoNote, style: theme.textTheme.bodySmall),
+          const SizedBox(height: AppDimens.s),
+          SwitchListTile(
+            key: const Key('settings-fco-batch'),
+            contentPadding: EdgeInsets.zero,
+            value: _fcoGroupByBatch,
+            title: Text(l10n.settingsFcoGroupByBatch,
+                style: theme.textTheme.bodyMedium),
+            onChanged: (v) => setState(() => _fcoGroupByBatch = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _fcoShowOpening,
+            title: Text(l10n.settingsFcoShowOpening,
+                style: theme.textTheme.bodyMedium),
+            onChanged: (v) => setState(() => _fcoShowOpening = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _fcoShowExpiry,
+            title: Text(l10n.settingsFcoShowExpiry,
+                style: theme.textTheme.bodyMedium),
+            onChanged: (v) => setState(() => _fcoShowExpiry = v),
+          ),
+          SwitchListTile(
+            key: const Key('settings-fco-supplier'),
+            contentPadding: EdgeInsets.zero,
+            value: _fcoShowSupplier,
+            title: Text(l10n.settingsFcoShowSupplier,
+                style: theme.textTheme.bodyMedium),
+            onChanged: (v) => setState(() => _fcoShowSupplier = v),
+          ),
+          const SizedBox(height: AppDimens.s),
+          TextField(
+            key: const Key('settings-fco-title'),
+            controller: _fcoTitle,
+            decoration: InputDecoration(
+              labelText: l10n.settingsFcoTitle,
+              helperText: l10n.settingsFcoTitleHint,
+              helperMaxLines: 2,
+            ),
+          ),
           _Section(title: l10n.settingsSectionSync),
           _SyncStatus(session: widget.session),
           const SizedBox(height: AppDimens.xl),

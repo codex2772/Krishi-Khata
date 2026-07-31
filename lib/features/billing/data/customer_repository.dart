@@ -78,7 +78,8 @@ class CustomerRepository {
     final term = query.trim();
     if (term.isNotEmpty) {
       final like = '%$term%';
-      q.where((t) => t.name.like(like) | t.phone.like(like) | t.village.like(like));
+      q.where(
+          (t) => t.name.like(like) | t.phone.like(like) | t.village.like(like));
     }
     q.orderBy([(t) => OrderingTerm(expression: t.name)]);
     return q.watch();

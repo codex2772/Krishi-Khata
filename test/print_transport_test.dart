@@ -33,7 +33,8 @@ class RecordingPrinter implements ReceiptPrinter {
   }
 }
 
-Future<AppLocalizations> _en() => AppLocalizations.delegate.load(const Locale('en'));
+Future<AppLocalizations> _en() =>
+    AppLocalizations.delegate.load(const Locale('en'));
 
 void main() {
   group('printReceipt reads its target from settings, never from code', () {
@@ -73,8 +74,8 @@ void main() {
 
       expect(printer.bytes, isNotNull);
       expect(printer.bytes!.take(2), [0x1B, 0x40], reason: 'ESC @ initialise');
-      expect(printer.bytes!.skip(printer.bytes!.length - 3),
-          [0x1D, 0x56, 0x00], reason: 'GS V 0 full cut');
+      expect(printer.bytes!.skip(printer.bytes!.length - 3), [0x1D, 0x56, 0x00],
+          reason: 'GS V 0 full cut');
     });
   });
 

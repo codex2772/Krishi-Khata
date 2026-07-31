@@ -75,10 +75,10 @@ abstract final class AppTypography {
       bodySmall: t(12, FontWeight.w400, _hBody, color: onSurfaceVariant),
       // Labels — buttons, chips, field labels, keyboard hints.
       labelLarge: t(13.5, FontWeight.w600, _hTight, spacing: 0.1),
-      labelMedium: t(12, FontWeight.w600, _hTight, spacing: 0.2,
-          color: onSurfaceVariant),
-      labelSmall: t(11, FontWeight.w600, _hTight, spacing: 0.4,
-          color: onSurfaceVariant),
+      labelMedium: t(12, FontWeight.w600, _hTight,
+          spacing: 0.2, color: onSurfaceVariant),
+      labelSmall: t(11, FontWeight.w600, _hTight,
+          spacing: 0.4, color: onSurfaceVariant),
     );
   }
 

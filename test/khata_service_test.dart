@@ -47,7 +47,8 @@ void main() {
     return r.saleId;
   }
 
-  test('outstanding & running balance are DERIVED across opening + debit + '
+  test(
+      'outstanding & running balance are DERIVED across opening + debit + '
       'credit', () async {
     final cid = await aCustomer();
     final pid = await aProduct();
@@ -66,8 +67,8 @@ void main() {
 
     // Statement reads oldest-first with a correct running balance.
     final rows = await h.ledger.watchStatement(cid).first;
-    expect(rows.map((r) => r.entry.type).toList(),
-        ['opening', 'debit', 'credit']);
+    expect(
+        rows.map((r) => r.entry.type).toList(), ['opening', 'debit', 'credit']);
     expect(rows.map((r) => r.runningBalancePaise).toList(),
         [100000, 220000, 170000]);
     // The last running balance equals the derived outstanding.
@@ -110,12 +111,10 @@ void main() {
     expect(credit.read<String>('source_type'), 'payment');
 
     // The payment document was written too.
-    final pay = await h.db
-        .customSelect(
-          'SELECT amount_paise, method FROM payments WHERE customer_id = ?',
-          variables: [Variable<String>(cid)],
-        )
-        .getSingle();
+    final pay = await h.db.customSelect(
+      'SELECT amount_paise, method FROM payments WHERE customer_id = ?',
+      variables: [Variable<String>(cid)],
+    ).getSingle();
     expect(pay.read<int>('amount_paise'), 30000); // positive on the document
     expect(pay.read<String>('method'), 'upi');
   });
@@ -153,7 +152,8 @@ void main() {
     expect(await h.db.customerOutstandingPaise(cid), 50000);
   });
 
-  test('a reversing entry corrects a mistaken charge without mutating the '
+  test(
+      'a reversing entry corrects a mistaken charge without mutating the '
       'original row', () async {
     final cid = await aCustomer();
     final pid = await aProduct();

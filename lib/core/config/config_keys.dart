@@ -31,6 +31,33 @@ class ConfigKeys {
 
   /// Baud rate for the serial path. Ignored when [printerSerialPort] is empty.
   static const printerBaudRate = 'printer_baud_rate';
+
+  /// Folder that backups and CSV exports are written to. Empty = the platform
+  /// default (Documents/Krishi Khata Backups).
+  static const backupFolder = 'backup_folder';
+
+  /// ISO-8601 timestamp of the last successful backup. Shown on the dashboard.
+  static const lastBackupAt = 'last_backup_at';
+
+  /// '1' to run a backup automatically when the app closes.
+  static const backupOnExit = 'backup_on_exit';
+
+  // --- FCO stock register layout (inspectors' expectations vary by state) ---
+
+  /// '1' = batch-wise rows (the FCO default), '0' = consolidated per product.
+  static const fcoGroupByBatch = 'fco_group_by_batch';
+
+  /// '1' to include the expiry-date column.
+  static const fcoShowExpiry = 'fco_show_expiry';
+
+  /// '1' to include the supplier column.
+  static const fcoShowSupplier = 'fco_show_supplier';
+
+  /// '1' to include the opening-balance column.
+  static const fcoShowOpening = 'fco_show_opening';
+
+  /// Register heading. Empty = the localized default.
+  static const fcoTitle = 'fco_title';
 }
 
 /// Literal tokens the reminder template supports. These are format literals,
@@ -57,4 +84,15 @@ const Map<String, String> kSeedConfigPlaceholders = {
   ConfigKeys.printerName: '',
   ConfigKeys.printerSerialPort: '',
   ConfigKeys.printerBaudRate: '19200',
+  // Backup defaults to ON with the platform default folder. A shop that never
+  // opens Settings still gets a backup — that is the whole point.
+  ConfigKeys.backupFolder: '',
+  ConfigKeys.backupOnExit: '1',
+  // FCO register: batch-wise with expiry and opening is the common shape;
+  // supplier is off because many states' formats omit it. All confirmable.
+  ConfigKeys.fcoGroupByBatch: '1',
+  ConfigKeys.fcoShowExpiry: '1',
+  ConfigKeys.fcoShowSupplier: '0',
+  ConfigKeys.fcoShowOpening: '1',
+  ConfigKeys.fcoTitle: '',
 };

@@ -332,7 +332,8 @@ class BillingService {
           customerId: customerId,
           entryDate: date,
           type: LedgerEntryType.debit,
-          amountPaise: amountPaise, // positive: increases what the customer owes
+          amountPaise:
+              amountPaise, // positive: increases what the customer owes
           sourceType: LedgerSource.sale,
           createdAt: nowIso(),
           sourceId: Value(saleId),

@@ -123,8 +123,8 @@ class _SubsidizedCaptureScreenState extends State<SubsidizedCaptureScreen> {
     Navigator.of(context).pop(true);
   }
 
-  void _snack(String msg) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(msg)));
+  void _snack(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   @override
   Widget build(BuildContext context) {

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:krishi_khata/app_scope.dart';
+import 'package:krishi_khata/core/platform/export_folder.dart';
+import 'package:krishi_khata/features/backup/data/backup_service.dart';
+import 'package:krishi_khata/features/reports/data/report_exporter.dart';
+import 'package:krishi_khata/features/reports/data/reports_repository.dart';
 import 'package:krishi_khata/bootstrap.dart';
 import 'package:krishi_khata/core/config/config_service.dart';
 import 'package:krishi_khata/data/local/database.dart';
@@ -45,6 +49,12 @@ Widget _wrap(_Ctx c, Widget child) => AppScope(
       khata: KhataRepository(c.db, storeId: c.storeId),
       ledger: LedgerRepository(c.db, storeId: c.storeId),
       payments: PaymentService(c.db, storeId: c.storeId),
+      reports: ReportsRepository(c.db, storeId: c.storeId),
+      backup: BackupService(c.db,
+          config: c.config,
+          storeId: c.storeId,
+          folder: ExportFolder(config: c.config)),
+      exporter: ReportExporter(ExportFolder(config: c.config)),
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -89,7 +99,8 @@ void main() {
     await c.db.close();
   });
 
-  testWidgets('barcode-wedge submit opens the matching product', (tester) async {
+  testWidgets('barcode-wedge submit opens the matching product',
+      (tester) async {
     final c = await _setup();
     await c.products.create(const ProductDraft(
       name: 'DAP 50kg',

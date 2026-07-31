@@ -251,8 +251,8 @@ class _BillingScreenState extends State<BillingScreen> {
     );
     if (!mounted) return;
     _snack(l10n.billSaved);
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => BillOfSupplyView(doc: doc)));
+    await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => BillOfSupplyView(doc: doc)));
     if (mounted) _resetCart();
   }
 
@@ -546,7 +546,8 @@ class _CartLineTile extends StatelessWidget {
       ),
       kCell(
         AmountText(Money(amount),
-            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+            style: theme.textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w600)),
         width: _kAmtW,
         align: Alignment.centerRight,
       ),
@@ -619,7 +620,8 @@ class _PaymentBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLowest,
-        border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
+        border:
+            Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
       ),
       padding: const EdgeInsets.fromLTRB(
           AppDimens.m, AppDimens.s, AppDimens.m, AppDimens.m),
@@ -703,8 +705,8 @@ class _PaymentBar extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(l10n.balanceKhataLabel,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: khata.owed)),
+                    style:
+                        theme.textTheme.bodySmall?.copyWith(color: khata.owed)),
                 AmountText(Money(onKhata),
                     tone: AmountTone.owed, style: theme.textTheme.titleSmall),
               ],

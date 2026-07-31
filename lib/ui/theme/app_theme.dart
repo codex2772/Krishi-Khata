@@ -81,12 +81,15 @@ abstract final class AppTheme {
   // --- Assembly -------------------------------------------------------------
   static ThemeData _build(ColorScheme scheme, KhataColors khata) {
     final isLight = scheme.brightness == Brightness.light;
-    final text = AppTypography.textTheme(scheme.onSurface, scheme.onSurfaceVariant);
+    final text =
+        AppTypography.textTheme(scheme.onSurface, scheme.onSurfaceVariant);
     final scaffoldBg = isLight ? AppColors.parchment : AppColors.dBackground;
     final cardColor = isLight ? AppColors.paper : AppColors.dPaper;
 
-    OutlineInputBorder inputBorder(Color c, [double w = 1]) => OutlineInputBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(AppDimens.radiusS)),
+    OutlineInputBorder inputBorder(Color c, [double w = 1]) =>
+        OutlineInputBorder(
+          borderRadius:
+              const BorderRadius.all(Radius.circular(AppDimens.radiusS)),
           borderSide: BorderSide(color: c, width: w),
         );
 
@@ -115,7 +118,9 @@ abstract final class AppTheme {
         toolbarHeight: AppDimens.appBarHeight,
         centerTitle: false,
         titleTextStyle: text.titleMedium?.copyWith(
-            color: khata.onBrandHeader, fontWeight: FontWeight.w700, fontSize: 15.5),
+            color: khata.onBrandHeader,
+            fontWeight: FontWeight.w700,
+            fontSize: 15.5),
         titleSpacing: AppDimens.m,
         iconTheme: IconThemeData(color: khata.onBrandHeader, size: 19),
         actionsIconTheme: IconThemeData(color: khata.onBrandHeader, size: 19),
@@ -152,8 +157,8 @@ abstract final class AppTheme {
         filled: true,
         fillColor: isLight ? AppColors.paper : AppColors.dSurface,
         isDense: true,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: AppDimens.m, vertical: AppDimens.s),
+        contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppDimens.m, vertical: AppDimens.s),
         border: inputBorder(scheme.outline),
         enabledBorder: inputBorder(scheme.outline),
         focusedBorder: inputBorder(scheme.primary, AppDimens.focusRingWidth),
@@ -208,7 +213,9 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.all(Radius.circular(AppDimens.radiusS)),
           )),
           backgroundColor: WidgetStateProperty.resolveWith((s) =>
-              s.contains(WidgetState.selected) ? scheme.primaryContainer : null),
+              s.contains(WidgetState.selected)
+                  ? scheme.primaryContainer
+                  : null),
           foregroundColor: WidgetStateProperty.resolveWith((s) =>
               s.contains(WidgetState.selected)
                   ? scheme.onPrimaryContainer
@@ -222,7 +229,8 @@ abstract final class AppTheme {
         side: BorderSide(color: scheme.outlineVariant),
         labelStyle: text.labelMedium!,
         secondaryLabelStyle: text.labelMedium!,
-        padding: const EdgeInsets.symmetric(horizontal: AppDimens.s, vertical: 2),
+        padding:
+            const EdgeInsets.symmetric(horizontal: AppDimens.s, vertical: 2),
         shape: const RoundedRectangleBorder(borderRadius: AppDimens.pillRadius),
       ),
 
@@ -250,7 +258,8 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: scheme.inverseSurface,
-        contentTextStyle: text.bodyMedium?.copyWith(color: scheme.onInverseSurface),
+        contentTextStyle:
+            text.bodyMedium?.copyWith(color: scheme.onInverseSurface),
         shape: const RoundedRectangleBorder(borderRadius: AppDimens.cardRadius),
         elevation: 3,
       ),
@@ -279,10 +288,10 @@ abstract final class AppTheme {
       ),
 
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.selected) ? scheme.onPrimary : null),
-        trackColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.selected) ? scheme.primary : null),
+        thumbColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? scheme.onPrimary : null),
+        trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? scheme.primary : null),
       ),
     );
   }

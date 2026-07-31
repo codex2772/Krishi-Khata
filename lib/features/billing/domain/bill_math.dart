@@ -109,7 +109,8 @@ ComputedBill computeBill({
       ));
       subtotal += amount;
     } else {
-      final tax = GstLineTax.exclusive(taxablePaise: amount, rateBp: l.gstRateBp);
+      final tax =
+          GstLineTax.exclusive(taxablePaise: amount, rateBp: l.gstRateBp);
       computed.add(ComputedLine(
         input: l,
         taxablePaise: amount,

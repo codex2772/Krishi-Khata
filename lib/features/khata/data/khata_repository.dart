@@ -62,7 +62,9 @@ class KhataRepository {
         final byBalance = b.outstandingPaise.compareTo(a.outstandingPaise);
         return byBalance != 0
             ? byBalance
-            : a.customer.name.toLowerCase().compareTo(b.customer.name.toLowerCase());
+            : a.customer.name
+                .toLowerCase()
+                .compareTo(b.customer.name.toLowerCase());
       });
       return list;
     });

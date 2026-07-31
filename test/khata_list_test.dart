@@ -6,15 +6,18 @@ import 'package:krishi_khata/features/khata/ui/khata_list_screen.dart';
 import 'support/harness.dart';
 
 void main() {
-  testWidgets('customers are sorted by outstanding (highest first) with total '
+  testWidgets(
+      'customers are sorted by outstanding (highest first) with total '
       'udhaar and search', (tester) async {
     final h = await newHarness();
-    final ram =
-        await h.customers.create(const CustomerDraft(name: 'Ram', village: 'Rampur'));
-    final sita =
-        await h.customers.create(const CustomerDraft(name: 'Sita', phone: '9990001111'));
-    await h.ledger.recordOpeningFor(customerId: ram, amountPaise: 50000); // ₹500
-    await h.ledger.recordOpeningFor(customerId: sita, amountPaise: 120000); // ₹1200
+    final ram = await h.customers
+        .create(const CustomerDraft(name: 'Ram', village: 'Rampur'));
+    final sita = await h.customers
+        .create(const CustomerDraft(name: 'Sita', phone: '9990001111'));
+    await h.ledger
+        .recordOpeningFor(customerId: ram, amountPaise: 50000); // ₹500
+    await h.ledger
+        .recordOpeningFor(customerId: sita, amountPaise: 120000); // ₹1200
 
     await tester.pumpWidget(wrapPushed(h, const KhataListScreen()));
     await tester.pumpAndSettle();

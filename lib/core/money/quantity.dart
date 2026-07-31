@@ -64,7 +64,8 @@ class Quantity implements Comparable<Quantity> {
     final frac = abs % scale;
     final sign = negative ? '-' : '';
     if (frac == 0) return '$sign$whole';
-    final fracStr = frac.toString().padLeft(3, '0').replaceFirst(RegExp(r'0+$'), '');
+    final fracStr =
+        frac.toString().padLeft(3, '0').replaceFirst(RegExp(r'0+$'), '');
     return '$sign$whole.$fracStr';
   }
 

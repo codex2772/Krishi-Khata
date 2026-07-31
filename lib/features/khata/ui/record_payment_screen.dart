@@ -112,7 +112,8 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
                     decoration: BoxDecoration(
                       color: khata.owedContainer,
                       borderRadius: AppDimens.cardRadius,
-                      border: Border.all(color: khata.owed.withValues(alpha: 0.2)),
+                      border:
+                          Border.all(color: khata.owed.withValues(alpha: 0.2)),
                     ),
                     padding: const EdgeInsets.symmetric(
                         horizontal: AppDimens.l, vertical: AppDimens.m),
@@ -197,7 +198,8 @@ class _SaveBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLowest,
-        border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
+        border:
+            Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
       ),
       padding: const EdgeInsets.fromLTRB(
           AppDimens.m, AppDimens.s, AppDimens.m, AppDimens.m),

@@ -10,9 +10,13 @@ import 'bootstrap.dart';
 import 'core/auth/session_controller.dart';
 import 'core/config/env.dart';
 import 'core/config/locale_controller.dart';
+import 'core/platform/export_folder.dart';
 import 'data/local/database.dart';
 import 'data/local/local_database.dart';
 import 'data/sync/powersync_service.dart';
+import 'features/backup/data/backup_service.dart';
+import 'features/reports/data/report_exporter.dart';
+import 'features/reports/data/reports_repository.dart';
 import 'features/billing/data/batch_repository.dart';
 import 'features/billing/data/billing_service.dart';
 import 'features/billing/data/customer_repository.dart';
@@ -55,6 +59,19 @@ Future<void> main() async {
   final config = await bootstrapConfig(db, storeId);
   final localeController = await LocaleController.load(config);
 
+  // Backups land in Documents/Krishi Khata Backups unless Settings overrides
+  // the folder. Deliberately independent of sync and sign-in: this is the
+  // safety net for a shop that never connects (docs/DECISIONS.md §9).
+  final exportFolder = ExportFolder(
+    config: config,
+    defaultFolder: () async {
+      final docs = await getApplicationDocumentsDirectory();
+      return Directory(p.join(docs.path, 'Krishi Khata Backups'));
+    },
+  );
+  final backup =
+      BackupService(db, config: config, storeId: storeId, folder: exportFolder);
+
   runApp(KrishiKhataApp(
     db: db,
     storeId: storeId,
@@ -69,5 +86,8 @@ Future<void> main() async {
     khata: KhataRepository(db, storeId: storeId),
     ledger: LedgerRepository(db, storeId: storeId),
     payments: PaymentService(db, storeId: storeId),
+    reports: ReportsRepository(db, storeId: storeId),
+    backup: backup,
+    exporter: ReportExporter(exportFolder),
   ));
 }

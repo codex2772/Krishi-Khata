@@ -104,7 +104,8 @@ class KhataColors extends ThemeExtension<KhataColors> {
     final base = s.brightness == Brightness.dark ? dark : light;
     // Anchor the two money colours to the scheme so a themeless surface still
     // gets a red "owed" and a green "received".
-    return base.copyWith(owed: s.error, brandHeader: s.primary, onBrandHeader: s.onPrimary);
+    return base.copyWith(
+        owed: s.error, brandHeader: s.primary, onBrandHeader: s.onPrimary);
   }
 
   @override
@@ -148,12 +149,16 @@ class KhataColors extends ThemeExtension<KhataColors> {
       owedContainer: Color.lerp(owedContainer, other.owedContainer, t)!,
       onOwedContainer: Color.lerp(onOwedContainer, other.onOwedContainer, t)!,
       received: Color.lerp(received, other.received, t)!,
-      receivedContainer: Color.lerp(receivedContainer, other.receivedContainer, t)!,
-      onReceivedContainer: Color.lerp(onReceivedContainer, other.onReceivedContainer, t)!,
+      receivedContainer:
+          Color.lerp(receivedContainer, other.receivedContainer, t)!,
+      onReceivedContainer:
+          Color.lerp(onReceivedContainer, other.onReceivedContainer, t)!,
       lowStock: Color.lerp(lowStock, other.lowStock, t)!,
-      lowStockContainer: Color.lerp(lowStockContainer, other.lowStockContainer, t)!,
+      lowStockContainer:
+          Color.lerp(lowStockContainer, other.lowStockContainer, t)!,
       nearExpiry: Color.lerp(nearExpiry, other.nearExpiry, t)!,
-      nearExpiryContainer: Color.lerp(nearExpiryContainer, other.nearExpiryContainer, t)!,
+      nearExpiryContainer:
+          Color.lerp(nearExpiryContainer, other.nearExpiryContainer, t)!,
       overdue: Color.lerp(overdue, other.overdue, t)!,
       brandHeader: Color.lerp(brandHeader, other.brandHeader, t)!,
       onBrandHeader: Color.lerp(onBrandHeader, other.onBrandHeader, t)!,

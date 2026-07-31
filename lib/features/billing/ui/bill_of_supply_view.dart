@@ -69,7 +69,8 @@ class BillOfSupplyView extends StatelessWidget {
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerLowest,
               border: Border.symmetric(
-                  vertical: BorderSide(color: theme.colorScheme.outlineVariant)),
+                  vertical:
+                      BorderSide(color: theme.colorScheme.outlineVariant)),
             ),
             child: ListView(
               padding: const EdgeInsets.all(AppDimens.xl),
@@ -79,44 +80,48 @@ class BillOfSupplyView extends StatelessWidget {
                       style: theme.textTheme.titleLarge,
                       textAlign: TextAlign.center),
                 ),
-          if ((doc.storeAddress ?? '').isNotEmpty)
-            Center(child: Text(doc.storeAddress!, textAlign: TextAlign.center)),
-          const SizedBox(height: 12),
-          Center(
-            child: Text(
-              title.toUpperCase(),
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-          ),
-          if (doc.isComposition) ...[
-            const SizedBox(height: 4),
-            Center(
-              child: Text(
-                l10n.compositionDeclaration,
-                style: theme.textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
-          const Divider(height: 24),
-          _kv(labels.billNo, doc.invoiceNo, key: const Key('bos-invoice')),
-          _kv(labels.date, doc.saleDate),
-          if ((doc.customerName ?? '').isNotEmpty)
-            _kv(labels.customer, _customerLine(doc)),
-          const Divider(height: 24),
-          _LineHeader(labels: labels),
-          const SizedBox(height: 4),
-          for (final line in doc.lines) _LineRow(line: line),
-          const Divider(height: 24),
-          _total(context, labels.subtotal, doc.subtotalPaise),
-          if (doc.roundOffPaise != 0)
-            _total(context, labels.roundOff, doc.roundOffPaise),
-          _total(context, labels.total, doc.payablePaise, emphasise: true),
-          _total(context, labels.paid, doc.amountPaidPaise),
-          if (doc.balancePaise > 0)
-            _total(context, labels.balance, doc.balancePaise,
-                key: const Key('bos-balance')),
+                if ((doc.storeAddress ?? '').isNotEmpty)
+                  Center(
+                      child:
+                          Text(doc.storeAddress!, textAlign: TextAlign.center)),
+                const SizedBox(height: 12),
+                Center(
+                  child: Text(
+                    title.toUpperCase(),
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (doc.isComposition) ...[
+                  const SizedBox(height: 4),
+                  Center(
+                    child: Text(
+                      l10n.compositionDeclaration,
+                      style: theme.textTheme.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+                const Divider(height: 24),
+                _kv(labels.billNo, doc.invoiceNo,
+                    key: const Key('bos-invoice')),
+                _kv(labels.date, doc.saleDate),
+                if ((doc.customerName ?? '').isNotEmpty)
+                  _kv(labels.customer, _customerLine(doc)),
+                const Divider(height: 24),
+                _LineHeader(labels: labels),
+                const SizedBox(height: 4),
+                for (final line in doc.lines) _LineRow(line: line),
+                const Divider(height: 24),
+                _total(context, labels.subtotal, doc.subtotalPaise),
+                if (doc.roundOffPaise != 0)
+                  _total(context, labels.roundOff, doc.roundOffPaise),
+                _total(context, labels.total, doc.payablePaise,
+                    emphasise: true),
+                _total(context, labels.paid, doc.amountPaidPaise),
+                if (doc.balancePaise > 0)
+                  _total(context, labels.balance, doc.balancePaise,
+                      key: const Key('bos-balance')),
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   icon: const Icon(Icons.chat_outlined),
@@ -151,7 +156,8 @@ class BillOfSupplyView extends StatelessWidget {
     final result = await printReceipt(bytes, config: config);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(describePrintResult(result, l10n))));
+      ..showSnackBar(
+          SnackBar(content: Text(describePrintResult(result, l10n))));
   }
 
   Future<void> _share(BuildContext context, BillLabels labels) async {
@@ -257,8 +263,7 @@ class _LineHeader extends StatelessWidget {
             child: Text('${labels.qty} × ${labels.rate}', style: style)),
         Expanded(
           flex: 3,
-          child:
-              Text(labels.amount, style: style, textAlign: TextAlign.right),
+          child: Text(labels.amount, style: style, textAlign: TextAlign.right),
         ),
       ],
     );
@@ -281,7 +286,8 @@ class _LineRow extends StatelessWidget {
           Expanded(flex: 4, child: Text(line.name)),
           Expanded(
               flex: 3,
-              child: Text(qtyRate, style: Theme.of(context).textTheme.bodySmall)),
+              child:
+                  Text(qtyRate, style: Theme.of(context).textTheme.bodySmall)),
           Expanded(flex: 3, child: AmountText(Money(line.amountPaise))),
         ],
       ),

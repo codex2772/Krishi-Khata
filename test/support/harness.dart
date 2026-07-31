@@ -13,7 +13,11 @@ import 'package:krishi_khata/features/inventory/data/product_repository.dart';
 import 'package:krishi_khata/features/inventory/data/stock_service.dart';
 import 'package:krishi_khata/features/khata/data/khata_repository.dart';
 import 'package:krishi_khata/features/khata/data/ledger_repository.dart';
+import 'package:krishi_khata/features/backup/data/backup_service.dart';
 import 'package:krishi_khata/features/khata/data/payment_service.dart';
+import 'package:krishi_khata/features/reports/data/report_exporter.dart';
+import 'package:krishi_khata/features/reports/data/reports_repository.dart';
+import 'package:krishi_khata/core/platform/export_folder.dart';
 import 'package:krishi_khata/l10n/app_localizations.dart';
 
 /// A fully-wired store over an in-memory Drift DB (no PowerSync), for service and
@@ -31,6 +35,9 @@ class Harness {
   final KhataRepository khata;
   final LedgerRepository ledger;
   final PaymentService payments;
+  final ReportsRepository reports;
+  final BackupService backup;
+  final ReportExporter exporter;
 
   Harness(
     this.db,
@@ -44,6 +51,9 @@ class Harness {
     this.khata,
     this.ledger,
     this.payments,
+    this.reports,
+    this.backup,
+    this.exporter,
   );
 
   Future<void> close() => db.close();
@@ -56,6 +66,7 @@ Future<Harness> newHarness({String? scheme}) async {
   if (scheme != null) {
     await config.setString(ConfigKeys.gstScheme, scheme);
   }
+  final folder = ExportFolder(config: config);
   return Harness(
     db,
     storeId,
@@ -68,6 +79,9 @@ Future<Harness> newHarness({String? scheme}) async {
     KhataRepository(db, storeId: storeId),
     LedgerRepository(db, storeId: storeId),
     PaymentService(db, storeId: storeId),
+    ReportsRepository(db, storeId: storeId),
+    BackupService(db, config: config, storeId: storeId, folder: folder),
+    ReportExporter(folder),
   );
 }
 
@@ -103,7 +117,8 @@ Widget _maybeLocaleScope(LocaleController? controller, Widget child) =>
 
 /// Like [wrapScreen] but the screen is *pushed* over a trivial launcher, so a
 /// screen that calls `Navigator.pop` on save has a route to return to.
-Widget wrapPushed(Harness h, Widget child, {Locale? locale, ThemeData? theme}) =>
+Widget wrapPushed(Harness h, Widget child,
+        {Locale? locale, ThemeData? theme}) =>
     _scope(
       h,
       MaterialApp(
@@ -127,6 +142,9 @@ Widget _scope(Harness h, Widget child) => AppScope(
       khata: h.khata,
       ledger: h.ledger,
       payments: h.payments,
+      reports: h.reports,
+      backup: h.backup,
+      exporter: h.exporter,
       child: child,
     );
 

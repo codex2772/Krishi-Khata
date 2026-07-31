@@ -53,8 +53,8 @@ void main() {
   testWidgets('empty fields are rejected before any network call',
       (tester) async {
     final auth = FakeAuthenticator();
-    await tester
-        .pumpWidget(_app(SessionController(auth: auth, sync: FakeSyncSession())));
+    await tester.pumpWidget(
+        _app(SessionController(auth: auth, sync: FakeSyncSession())));
 
     await tester.tap(find.byKey(const Key('signin-submit')));
     await tester.pumpAndSettle();

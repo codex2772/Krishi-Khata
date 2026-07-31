@@ -74,7 +74,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-          title: Text(_isEdit ? l10n.editCustomerTitle : l10n.newCustomerTitle)),
+          title:
+              Text(_isEdit ? l10n.editCustomerTitle : l10n.newCustomerTitle)),
       body: Form(
         key: _formKey,
         child: ListView(

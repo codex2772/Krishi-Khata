@@ -38,7 +38,10 @@ class InvoiceNumberService {
       if (row == null) {
         await _db.customInsert(
           'INSERT INTO local_counters (id, value, updated_at) VALUES (?, 1, ?)',
-          variables: [const Variable<String>(_counterId), Variable<String>(now)],
+          variables: [
+            const Variable<String>(_counterId),
+            Variable<String>(now)
+          ],
         );
         return 1;
       }

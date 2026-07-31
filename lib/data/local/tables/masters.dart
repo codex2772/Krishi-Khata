@@ -57,18 +57,22 @@ class Products extends Table {
   TextColumn get unit => text()();
 
   /// One pack (bag) size in base-unit milli, for whole-pack ⇄ loose math.
-  IntColumn get packSizeMilli => integer().named('pack_size_milli').nullable()();
+  IntColumn get packSizeMilli =>
+      integer().named('pack_size_milli').nullable()();
 
   IntColumn get mrpPaise => integer().named('mrp_paise').nullable()();
-  IntColumn get salePricePaise => integer().named('sale_price_paise').nullable()();
+  IntColumn get salePricePaise =>
+      integer().named('sale_price_paise').nullable()();
 
   IntColumn get reorderLevelMilli =>
       integer().named('reorder_level_milli').nullable()();
 
-  BoolColumn get requiresPesticideLicense =>
-      boolean().named('requires_pesticide_license').withDefault(const Constant(false))();
-  BoolColumn get isSubsidizedFertilizer =>
-      boolean().named('is_subsidized_fertilizer').withDefault(const Constant(false))();
+  BoolColumn get requiresPesticideLicense => boolean()
+      .named('requires_pesticide_license')
+      .withDefault(const Constant(false))();
+  BoolColumn get isSubsidizedFertilizer => boolean()
+      .named('is_subsidized_fertilizer')
+      .withDefault(const Constant(false))();
 
   TextColumn get createdAt => text().named('created_at')();
   TextColumn get updatedAt => text().named('updated_at')();

@@ -15,7 +15,8 @@ void main() {
   late StockService stock;
 
   setUp(() {
-    db = openLocalDatabase(); // in-memory, Drift-managed schema, guard installed
+    db =
+        openLocalDatabase(); // in-memory, Drift-managed schema, guard installed
     products = ProductRepository(db, storeId: _store);
     stock = StockService(db, storeId: _store);
   });
@@ -33,7 +34,8 @@ void main() {
         ),
       );
 
-  test('derived stock is correct across purchase_in + adjustment rows', () async {
+  test('derived stock is correct across purchase_in + adjustment rows',
+      () async {
     final pid = await addProduct();
 
     // Purchase-in 100 kg, then a -2.5 kg write-off adjustment.
@@ -51,12 +53,10 @@ void main() {
     expect(await db.productStockMilli(pid), 97500);
 
     // Both movement kinds are present and immutable rows exist.
-    final rows = await db
-        .customSelect(
-          "SELECT type, qty_delta_milli FROM stock_movements WHERE product_id = ? ORDER BY qty_delta_milli DESC",
-          variables: [Variable<String>(pid)],
-        )
-        .get();
+    final rows = await db.customSelect(
+      "SELECT type, qty_delta_milli FROM stock_movements WHERE product_id = ? ORDER BY qty_delta_milli DESC",
+      variables: [Variable<String>(pid)],
+    ).get();
     expect(rows.map((r) => r.read<String>('type')).toList(),
         ['purchase_in', 'adjustment']);
   });

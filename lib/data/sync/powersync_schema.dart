@@ -126,7 +126,8 @@ const schema = Schema([
     Column.text('updated_at'),
     Column.text('deleted_at'),
   ], indexes: [
-    Index('sales_store_date', [IndexedColumn('store_id'), IndexedColumn('sale_date')]),
+    Index('sales_store_date',
+        [IndexedColumn('store_id'), IndexedColumn('sale_date')]),
     Index('sales_customer', [IndexedColumn('customer_id')]),
   ]),
   Table('sale_items', [
@@ -196,7 +197,8 @@ const schema = Schema([
     Column.text('created_at'),
     Column.text('updated_at'),
   ], indexes: [
-    Index('settings_store_key', [IndexedColumn('store_id'), IndexedColumn('key')]),
+    Index('settings_store_key',
+        [IndexedColumn('store_id'), IndexedColumn('key')]),
   ]),
   // Local-only: device invoice counters, never synced (CLAUDE.md §10).
   Table.localOnly('local_counters', [

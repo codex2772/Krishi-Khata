@@ -52,10 +52,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _hsn.text = p.hsnCode ?? '';
       _barcode.text = p.barcode ?? '';
       _gstPercent.text = bpToPercentString(p.gstRateBp);
-      _packSize.text = p.packSizeMilli == null
-          ? ''
-          : Quantity(p.packSizeMilli!).format();
-      _mrp.text = p.mrpPaise == null ? '' : Money(p.mrpPaise!).format(symbol: false);
+      _packSize.text =
+          p.packSizeMilli == null ? '' : Quantity(p.packSizeMilli!).format();
+      _mrp.text =
+          p.mrpPaise == null ? '' : Money(p.mrpPaise!).format(symbol: false);
       _salePrice.text = p.salePricePaise == null
           ? ''
           : Money(p.salePricePaise!).format(symbol: false);
@@ -73,7 +73,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   Future<void> _loadGstDefault() async {
-    final bp = await AppScope.of(context).config.getInt(ConfigKeys.defaultGstRateBp);
+    final bp =
+        await AppScope.of(context).config.getInt(ConfigKeys.defaultGstRateBp);
     if (bp != null && mounted && _gstPercent.text.isEmpty) {
       setState(() => _gstPercent.text = bpToPercentString(bp));
     }
@@ -82,8 +83,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   @override
   void dispose() {
     for (final c in [
-      _name, _nameHi, _hsn, _barcode, _gstPercent,
-      _packSize, _mrp, _salePrice, _reorder,
+      _name,
+      _nameHi,
+      _hsn,
+      _barcode,
+      _gstPercent,
+      _packSize,
+      _mrp,
+      _salePrice,
+      _reorder,
     ]) {
       c.dispose();
     }
@@ -182,7 +190,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               decoration: InputDecoration(labelText: l10n.fieldCategory),
               items: [
                 for (final c in ProductCategory.all)
-                  DropdownMenuItem(value: c, child: Text(_categoryLabel(l10n, c))),
+                  DropdownMenuItem(
+                      value: c, child: Text(_categoryLabel(l10n, c))),
               ],
               onChanged: (v) => setState(() => _category = v ?? _category),
             ),
@@ -260,7 +269,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 child: TextFormField(
                   controller: _reorder,
                   keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: l10n.fieldReorderLevel),
+                  decoration:
+                      InputDecoration(labelText: l10n.fieldReorderLevel),
                   validator: _validateQtyOptional(l10n),
                 ),
               ),
@@ -269,7 +279,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             // Flags grouped in one hairline-bordered block — no chunky tiles.
             Container(
               decoration: BoxDecoration(
-                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant),
                 borderRadius: AppDimens.cardRadius,
               ),
               child: Column(
@@ -279,7 +290,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     value: _requiresLicense,
                     onChanged: (v) => setState(() => _requiresLicense = v),
                   ),
-                  Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
+                  Divider(
+                      height: 1,
+                      color: Theme.of(context).colorScheme.outlineVariant),
                   _SwitchRow(
                     label: l10n.fieldIsSubsidized,
                     value: _subsidized,
@@ -317,7 +330,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         }
       };
 
-  String? Function(String?) _validateRupeesOptional(AppLocalizations l10n) => (v) {
+  String? Function(String?) _validateRupeesOptional(AppLocalizations l10n) =>
+      (v) {
         if (v == null || v.trim().isEmpty) return null;
         try {
           Money.parseRupees(v);
@@ -352,11 +366,13 @@ class _SwitchRow extends StatelessWidget {
     return InkWell(
       onTap: () => onChanged(!value),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppDimens.m, AppDimens.xs, AppDimens.s, AppDimens.xs),
+        padding: const EdgeInsets.fromLTRB(
+            AppDimens.m, AppDimens.xs, AppDimens.s, AppDimens.xs),
         child: Row(
           children: [
             Expanded(
-                child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
+                child:
+                    Text(label, style: Theme.of(context).textTheme.bodyMedium)),
             Switch(value: value, onChanged: onChanged),
           ],
         ),
