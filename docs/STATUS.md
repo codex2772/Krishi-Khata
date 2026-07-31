@@ -383,6 +383,41 @@ $ docker exec -i kk-local-postgres-1 psql -U postgres -d postgres \
 Net effect on the risk register: the "does the sync architecture actually work?" question is
 answered yes. The "does it build and link on Windows?" question is untouched.
 
+### 2b. OPEN BUG — the FCO register disagrees with itself on web vs native
+
+Found 2026-07-31 while verifying the web preview after the FFI fix. **Unresolved.**
+
+The FCO register's opening/receipts split is correct on native and wrong in the browser
+preview, for the same data:
+
+| Window | Native (`flutter test`) | Browser preview (dart2js + WASM SQLite) |
+|---|---|---|
+| `2020-01-01 → 2026-07-31` | opening 0, **receipts 3000 kg** | **opening 3000 kg**, receipts 0 |
+| `2026-07-01 → 2026-07-31` | 1 row, opening 3000 kg | **"Nothing in this period"** |
+
+A purchase dated `2026-06-20` must be a *receipt* in a window starting 2020 and an *opening
+balance* in a July window. Native does exactly that — pinned by
+`test/reports_test.dart` → "a purchase inside a wide window is a receipt, not an opening
+balance". The browser inverts it.
+
+What was ruled out: it is **not** stale JS (the served bundle was confirmed to contain the new
+SQL, and there is no service worker or cache on the origin), and **not** stale seed data (the
+persisted `krishi_dev` IndexedDB was deleted and the app re-seeded — the behaviour survived).
+Rewriting the query from numbered (`?1`) to positional (`?`) parameters **did not change it**,
+so the earlier hypothesis about parameter binding is unconfirmed and should not be repeated.
+
+Why it is not blocking, but must not be forgotten:
+- The **shipping target is Windows/native**, where the behaviour is correct and tested. The
+  browser preview is gitignored, dev-only scaffolding (`lib/main_dev.dart`, `lib/dev/`).
+- The closing balance is right in both (`closing == derived stock`), so nothing about stock
+  correctness is in question — only how the period is split into opening vs receipts.
+
+Why it still matters: the same query text runs on both, so *something* about date comparison
+or parameter handling differs between Drift's native and WASM backends. Until that is
+understood, treat any browser-preview report figure as indicative only, and do not use the
+preview to sign off report correctness. Next step when picked up: log the bound parameters and
+the raw `movement_date` values from inside the WASM build rather than reasoning from the UI.
+
 ---
 
 ## 3. Gates still open

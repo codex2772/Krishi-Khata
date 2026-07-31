@@ -1,9 +1,12 @@
 import '../../../../core/config/config_keys.dart';
 import '../../../../core/config/config_service.dart';
 import '../../../../l10n/app_localizations.dart';
-import 'receipt_printer.dart';
+// The conditional barrel, never `windows_raw_printer.dart` directly — this file
+// is on the web build's import path via bill_of_supply_view.dart.
+import 'printer_transport.dart';
 
-export 'receipt_printer.dart' show PrintOutcome, PrintResult, ReceiptPrinter;
+export 'printer_transport.dart'
+    show PrintOutcome, PrintResult, ReceiptPrinter, defaultReceiptPrinter;
 
 /// Send encoded ESC/POS [bytes] to the configured device.
 ///

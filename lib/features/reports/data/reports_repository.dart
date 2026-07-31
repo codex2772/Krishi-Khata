@@ -33,21 +33,32 @@ class ReportsRepository {
     int nearExpiryDays = 120,
   }) async {
     final day = date ?? DateRange.today().from;
+    // Plain positional `?` parameters, repeated in order of appearance, rather
+    // than numbered (`?1`, `?2`). Numbered parameters are correct on native
+    // SQLite but their behaviour across Drift's other backends was not something
+    // this project verifies, and positional is unambiguous everywhere. This is
+    // portability hardening, not a fix for a known defect.
     final r = await _db.customSelect(
       '''
 SELECT
   (SELECT COALESCE(SUM(amount_paid_paise), 0) FROM sales
-     WHERE store_id = ?1 AND deleted_at IS NULL AND sale_date = ?2) AS cash,
+     WHERE store_id = ? AND deleted_at IS NULL AND sale_date = ?) AS cash,
   (SELECT COALESCE(SUM(payable_paise - amount_paid_paise), 0) FROM sales
-     WHERE store_id = ?1 AND deleted_at IS NULL AND sale_date = ?2) AS credit,
+     WHERE store_id = ? AND deleted_at IS NULL AND sale_date = ?) AS credit,
   (SELECT COUNT(*) FROM sales
-     WHERE store_id = ?1 AND deleted_at IS NULL AND sale_date = ?2) AS bills,
+     WHERE store_id = ? AND deleted_at IS NULL AND sale_date = ?) AS bills,
   (SELECT COALESCE(SUM(amount_paise), 0) FROM payments
-     WHERE store_id = ?1 AND deleted_at IS NULL AND payment_date = ?2) AS collected,
+     WHERE store_id = ? AND deleted_at IS NULL AND payment_date = ?) AS collected,
   (SELECT COALESCE(SUM(amount_paise), 0) FROM ledger_entries
-     WHERE store_id = ?1) AS outstanding
+     WHERE store_id = ?) AS outstanding
 ''',
-      variables: [Variable<String>(storeId), Variable<String>(day)],
+      variables: [
+        Variable<String>(storeId), Variable<String>(day), // cash
+        Variable<String>(storeId), Variable<String>(day), // credit
+        Variable<String>(storeId), Variable<String>(day), // bills
+        Variable<String>(storeId), Variable<String>(day), // collected
+        Variable<String>(storeId), // outstanding
+      ],
       readsFrom: {_db.sales, _db.payments, _db.ledgerEntries},
     ).getSingle();
 
@@ -281,26 +292,31 @@ SELECT p.name AS product_name, p.unit AS unit,
        COALESCE(b.batch_number, '') AS batch_number,
        COALESCE(b.expiry_date, '') AS expiry_date,
        COALESCE(sup.name, '') AS supplier_name,
-       COALESCE(SUM(CASE WHEN m.movement_date < ?2
+       COALESCE(SUM(CASE WHEN m.movement_date < ?
                          THEN m.qty_delta_milli ELSE 0 END), 0) AS opening,
-       COALESCE(SUM(CASE WHEN m.movement_date >= ?2 AND m.movement_date <= ?3
+       COALESCE(SUM(CASE WHEN m.movement_date >= ? AND m.movement_date <= ?
                               AND m.qty_delta_milli > 0
                          THEN m.qty_delta_milli ELSE 0 END), 0) AS receipts,
-       COALESCE(SUM(CASE WHEN m.movement_date >= ?2 AND m.movement_date <= ?3
+       COALESCE(SUM(CASE WHEN m.movement_date >= ? AND m.movement_date <= ?
                               AND m.qty_delta_milli < 0
                          THEN -m.qty_delta_milli ELSE 0 END), 0) AS issues
 FROM stock_movements m
 JOIN products p ON p.id = m.product_id
 LEFT JOIN product_batches b ON b.id = m.batch_id
 LEFT JOIN suppliers sup ON sup.id = b.supplier_id
-WHERE m.store_id = ?1
+WHERE m.store_id = ?
 GROUP BY $groupBy
 ORDER BY p.name COLLATE NOCASE, b.expiry_date
 ''',
+      // Positional, in order of appearance — see dashboardSummary for why
+      // numbered parameters are avoided. NOTE: this does NOT explain the
+      // web-preview discrepancy recorded in docs/STATUS.md §2b, which is
+      // still unexplained.
       variables: [
-        Variable<String>(storeId),
-        Variable<String>(range.from),
-        Variable<String>(range.to),
+        Variable<String>(range.from), // opening
+        Variable<String>(range.from), Variable<String>(range.to), // receipts
+        Variable<String>(range.from), Variable<String>(range.to), // issues
+        Variable<String>(storeId), // where
       ],
       readsFrom: {
         _db.stockMovements,

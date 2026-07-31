@@ -342,6 +342,35 @@ void main() {
           reason: 'on-hand today still counts everything');
     });
 
+    test('a purchase inside a wide window is a receipt, not an opening balance',
+        () async {
+      // Pins the opening/receipts split, which is the whole point of the
+      // register. Native behaviour is correct and asserted here; the browser
+      // preview disagrees for reasons not yet understood (docs/STATUS.md §2b),
+      // so this test is also the reference the web behaviour is wrong against.
+      final pid = await h.products.create(const ProductDraft(
+          name: 'DAP 50kg', category: 'fertilizer', gstRateBp: 0, unit: 'kg'));
+      await h.stock.recordStockIn(purchaseDate: '2026-06-20', lines: [
+        StockInLine(
+            productId: pid,
+            batchNumber: 'DAP-2606',
+            qtyMilli: 3000000,
+            purchasePricePaise: 1),
+      ]);
+
+      final wide = await h.reports
+          .fcoRegister(const DateRange(from: '2020-01-01', to: '2026-07-31'));
+      expect(wide.single.openingMilli, 0);
+      expect(wide.single.receiptsMilli, 3000000);
+
+      // The same movement is an opening balance for a later window.
+      final july = await h.reports
+          .fcoRegister(const DateRange(from: '2026-07-01', to: '2026-07-31'));
+      expect(july.single.openingMilli, 3000000);
+      expect(july.single.receiptsMilli, 0);
+      expect(july.single.closingMilli, 3000000);
+    });
+
     test('grouping by product consolidates batches; by batch splits them',
         () async {
       final pid = await h.products.create(const ProductDraft(

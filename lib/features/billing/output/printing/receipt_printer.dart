@@ -1,7 +1,9 @@
-import 'dart:io';
-
-import 'unsupported_printer.dart';
-import 'windows_raw_printer.dart';
+// Platform-neutral printing types. This file must stay free of `dart:ffi`,
+// `dart:io`, `win32` and anything else a web build cannot compile — it is on the
+// import path of every consumer, including the dart2js web preview.
+//
+// The transport itself is chosen in `printer_transport.dart` via a conditional
+// export, so the Win32 implementation is never reachable from web.
 
 /// What actually happened when we tried to print. Deliberately not a bool: the
 /// UI must be able to say *why* nothing came out, and must never render
@@ -16,7 +18,8 @@ enum PrintOutcome {
   /// A printer was found but the write failed (offline, out of paper, denied).
   failed,
 
-  /// Not Windows. The MVP target is Windows desktop; no transport elsewhere.
+  /// Not Windows — or a web build, which has no printer transport at all. The
+  /// MVP target is Windows desktop.
   unsupportedPlatform,
 }
 
@@ -34,8 +37,7 @@ class PrintResult {
   bool get ok => outcome == PrintOutcome.printed;
 
   @override
-  String toString() =>
-      'PrintResult($outcome, target: $target, detail: $detail)';
+  String toString() => 'PrintResult($outcome, target: $target, detail: $detail)';
 }
 
 /// Sends already-encoded ESC/POS bytes to a physical device.
@@ -49,8 +51,3 @@ abstract class ReceiptPrinter {
     int baudRate,
   });
 }
-
-/// The transport for the current platform. Windows gets the real spooler/serial
-/// implementation; everything else gets an honest "unsupported".
-ReceiptPrinter defaultReceiptPrinter() =>
-    Platform.isWindows ? const WindowsRawPrinter() : const UnsupportedPrinter();
