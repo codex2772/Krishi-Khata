@@ -156,6 +156,10 @@ class Licenses extends Table {
 
   TextColumn get type => text()(); // 'pesticide' | 'seed' | 'fertilizer'
   TextColumn get number => text()();
+
+  /// The department that issued it — inspectors ask.
+  TextColumn get issuingAuthority =>
+      text().named('issuing_authority').nullable()();
   TextColumn get issuedDate => text().named('issued_date').nullable()();
   TextColumn get expiryDate => text().named('expiry_date').nullable()();
 

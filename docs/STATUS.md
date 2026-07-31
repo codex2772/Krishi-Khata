@@ -3,6 +3,14 @@
 **Date:** 2026-07-31
 **Branch inspected:** `feat/ui-design-system` @ `fc0ef4e` (working tree clean)
 
+> **Superseded in part by `feat/licences-writeoff` (2026-07-31).** Two legal exposures
+> closed: licence tracking (CRUD over the previously-dead `licenses` table, escalating
+> 60/30/7/expired alerts on the dashboard, a billing warning when a pesticide goes out
+> on a lapsed licence) and stock write-off (append-only negative movement, appears in the
+> FCO register as an issue, `closing == derived on-hand` still holds). See
+> `docs/DECISIONS.md` §20-21. Test count 201 → 221.
+> **§2 unchanged: still 0% device-verified on Windows.**
+>
 > **Superseded in part by `feat/aging-collections` (2026-07-31).** Khata now shows how
 > OLD a debt is, not just how big: 0-30/31-60/61-90/90+ buckets derived by a pure FIFO
 > allocation (`khata/domain/aging.dart`), a "call these today" collections list with

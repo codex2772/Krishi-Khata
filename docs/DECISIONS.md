@@ -410,3 +410,58 @@ One live row per customer (unique on `customer_id`): the shopkeeper tracks *the
 next promise*, not a history of them. `test/collections_test.dart` asserts that
 saving and clearing a follow-up leaves both the customer's outstanding balance
 and the ledger row count untouched.
+
+## 20. Write-off is a negative ledger movement, never a stock edit
+**Decided 2026-07-31.** Expired or damaged stock cannot legally be sold, so it
+has to leave sellable stock. It leaves by APPENDING a negative `write_off`
+movement to `stock_movements` — never by editing a quantity and never by
+deleting the receipt that brought it in (CLAUDE.md §4).
+
+The reason this matters more here than elsewhere: the stock genuinely existed
+and genuinely left, and an FCO inspector is entitled to see **both** halves of
+that story. A mutable "adjust the number down" would erase the receipt; a delete
+would erase the evidence entirely. The register must be able to answer "you
+received 100 kg and hold 70 kg — where did 30 kg go?" with "destroyed on this
+date, because expired".
+
+Consequences, all asserted by `test/licences_writeoff_test.dart`:
+- Written-off quantity leaves derived on-hand stock.
+- It appears in the FCO register as an **issue**, exactly like a sale, rather
+  than silently vanishing.
+- `closing == derived on-hand` still holds with write-offs present — the
+  identity that makes the register trustworthy is not weakened by this feature.
+- The append-only guard still refuses UPDATE/DELETE on those rows.
+
+A `reason` column was added to `stock_movements` (`expired` | `damaged` |
+`sample` | `other`) rather than burying the reason in `note`. An inspector
+asking where 50 kg went needs a reason code, not a sentence. The column is
+nullable and additive — no existing row was rewritten, which matters on an
+immutable table.
+
+The UI refuses to write off more than the batch holds: derived stock going
+negative is never a true statement about a shelf.
+
+## 21. Licence alerts escalate, and billing warns rather than blocks
+**Decided 2026-07-31.** Trading on a lapsed licence is an offence, so the alert
+ladder is 60 / 30 / 7 days then expired (`licenceUrgency`, a pure function).
+Expired and the final week get the `overdue` token; the earlier steps reuse
+`nearExpiry`, so the colour says "act soon" before it says "act now".
+
+The alert is a **full-width card above the day's takings on the dashboard**, not
+a badge in a corner. A commercial number can wait; an offence cannot.
+
+Two judgement calls worth recording:
+
+**Billing warns, it does not block.** Selling a pesticide while the pesticide
+licence has lapsed raises a confirmation with a "Record anyway" action. The
+shopkeeper decides — they may be mid-renewal, or the customer may already be at
+the counter — but they must not be *uninformed*. Blocking would also push the
+sale off the books entirely, which is worse for the shop and worse for the
+register than an informed, recorded sale.
+
+**No licence on file is a data gap, not a proven offence.** The warning fires
+only when a pesticide licence exists AND every one on file has lapsed. A shop
+that has not yet entered its licences would otherwise be nagged on every single
+pesticide sale, and an alert that fires constantly is an alert nobody reads.
+Correspondingly, a licence with no expiry date recorded sorts last in the list
+and does not raise an alarm — it is a prompt to fill in the date.

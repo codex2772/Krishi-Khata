@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../data/local/database.dart';
 import '../../khata/data/collections_repository.dart';
+import '../../licences/data/licence_repository.dart';
 import '../domain/reports.dart';
 
 /// Every report in the app, derived on read.
@@ -12,7 +13,8 @@ import '../domain/reports.dart';
 /// the whole point of the event-sourced backbone (CLAUDE.md §4, PLAN §2).
 class ReportsRepository {
   ReportsRepository(this._db, {required this.storeId})
-      : _collections = CollectionsRepository(_db, storeId: storeId);
+      : _collections = CollectionsRepository(_db, storeId: storeId),
+        _licences = LicenceRepository(_db, storeId: storeId);
 
   final AppDatabase _db;
   final String storeId;
@@ -20,6 +22,7 @@ class ReportsRepository {
   /// Ageing is derived by the FIFO allocation, which lives with the khata
   /// domain; reports read it rather than re-implementing the rule.
   final CollectionsRepository _collections;
+  final LicenceRepository _licences;
 
   /// Aged receivables across every customer with a balance.
   Future<AgingSummary> agingSummary({
@@ -100,6 +103,7 @@ SELECT
       nearExpiry: await nearExpiry(withinDays: nearExpiryDays),
       totalOverduePaise: aging.totalOverduePaise,
       customersPast90: aging.customersPast90,
+      licenceAlerts: await _licences.alerts(asOf: day),
     );
   }
 
@@ -236,7 +240,8 @@ ORDER BY balance DESC, c.name COLLATE NOCASE
 
     final rows = await _db.customSelect(
       '''
-SELECT p.name AS product_name, p.unit AS unit,
+SELECT p.id AS product_id, b.id AS batch_id,
+       p.name AS product_name, p.unit AS unit,
        b.batch_number AS batch_number, b.expiry_date AS expiry_date,
        COALESCE(SUM(m.qty_delta_milli), 0) AS stock
 FROM product_batches b
@@ -255,6 +260,8 @@ ORDER BY b.expiry_date
     return rows.map((r) {
       final expiry = r.read<String>('expiry_date');
       return NearExpiryRow(
+        productId: r.read<String>('product_id'),
+        batchId: r.read<String>('batch_id'),
         productName: r.read<String>('product_name'),
         batchNumber: r.read<String>('batch_number'),
         expiryDate: expiry,

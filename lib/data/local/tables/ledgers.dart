@@ -64,6 +64,11 @@ class StockMovements extends Table {
   TextColumn get sourceId => text().named('source_id').nullable()();
   TextColumn get note => text().nullable()();
 
+  /// WHY stock left, for write-offs: 'expired' | 'damaged' | 'sample' |
+  /// 'other'. Structured rather than buried in [note], because an inspector
+  /// asking where 50 kg went needs a reason, not a sentence. Null otherwise.
+  TextColumn get reason => text().nullable()();
+
   TextColumn get createdAt => text().named('created_at')();
 
   @override

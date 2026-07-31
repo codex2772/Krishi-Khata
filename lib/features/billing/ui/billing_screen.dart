@@ -220,6 +220,42 @@ class _BillingScreenState extends State<BillingScreen> {
 
   // --- save -----------------------------------------------------------------
 
+  /// True when the sale may proceed. Asks only when a pesticide line is present
+  /// AND the shop's pesticide licence has actually lapsed — a shop with no
+  /// pesticide licence on file is a data gap, not a proven offence, so billing
+  /// stays quiet rather than crying wolf on every sale.
+  Future<bool> _confirmPesticideLicence() async {
+    final scope = AppScope.of(context);
+    final l10n = AppLocalizations.of(context);
+
+    final sellsPesticide =
+        _lines.any((l) => l.product.requiresPesticideLicense);
+    if (!sellsPesticide) return true;
+    if (!await scope.licences.pesticideLicenceExpired()) return true;
+    if (!mounted) return false;
+
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.gpp_bad),
+        title: Text(l10n.licenceExpired),
+        content: Text(l10n.pesticideLicenceWarning),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('billing-sell-anyway'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.sellAnyway),
+          ),
+        ],
+      ),
+    );
+    return proceed ?? false;
+  }
+
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final scope = AppScope.of(context);
@@ -234,6 +270,11 @@ class _BillingScreenState extends State<BillingScreen> {
       _snack(l10n.creditNeedsCustomer);
       return;
     }
+
+    // Warn — never block — when a pesticide is going out on a lapsed licence.
+    // Selling it is an offence, but the shopkeeper decides; the app's job is to
+    // make sure they are not uninformed.
+    if (!await _confirmPesticideLicence()) return;
 
     setState(() => _saving = true);
     final result = await scope.billing.recordSale(SaleRequest(

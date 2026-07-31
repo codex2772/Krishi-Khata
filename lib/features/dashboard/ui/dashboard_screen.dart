@@ -9,6 +9,8 @@ import '../../../ui/theme/khata_colors.dart';
 import '../../../ui/widgets/amount_text.dart';
 import '../../../ui/widgets/status_pill.dart';
 import '../../backup/data/backup_service.dart';
+import '../../licences/data/licence_repository.dart';
+import '../../licences/ui/licence_list_screen.dart';
 import '../../reports/domain/reports.dart';
 
 /// The first thing the shopkeeper sees. Every figure on it is derived on read
@@ -76,6 +78,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: ListView(
         padding: AppDimens.screenPad,
         children: [
+          // Above today's takings on purpose: trading on a lapsed licence is an
+          // offence, so it outranks every commercial number on the screen.
+          if (s.licenceAlerts.isNotEmpty) ...[
+            _LicenceAlertCard(alerts: s.licenceAlerts),
+            const SizedBox(height: AppDimens.xl),
+          ],
           _TodaySection(summary: s),
           const SizedBox(height: AppDimens.xl),
           _LowStockSection(rows: s.lowStock, onViewAll: widget.onOpenReport),
@@ -464,6 +472,78 @@ class _BackupCardState extends State<_BackupCard> {
     String two(int v) => v.toString().padLeft(2, '0');
     return '${t.year}-${two(t.month)}-${two(t.day)} '
         '${two(t.hour)}:${two(t.minute)}';
+  }
+}
+
+/// The loudest thing the dashboard can say. Deliberately a full-width card
+/// above the takings, not a badge in a corner.
+class _LicenceAlertCard extends StatelessWidget {
+  const _LicenceAlertCard({required this.alerts});
+
+  final List<LicenceStatus> alerts;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final khata = KhataColors.of(context);
+    final anyExpired = alerts.any((a) => a.isExpired);
+    final tone = licenceTone(khata, alerts.first.urgency);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppDimens.m),
+      decoration: BoxDecoration(
+        color: tone.bg,
+        borderRadius: AppDimens.cardRadius,
+        border: Border.all(color: tone.fg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(anyExpired ? Icons.gpp_bad : Icons.gpp_maybe,
+                  size: 20, color: tone.fg),
+              const SizedBox(width: AppDimens.s),
+              Text(
+                l10n.licenceAlertsTitle,
+                style: theme.textTheme.titleSmall?.copyWith(color: tone.fg),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppDimens.s),
+          for (final a in alerts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                '${licenceTypeLabel(l10n, a.licence.type)} · '
+                '${a.licence.number} — ${licenceExpiryLabel(l10n, a)}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: a.isExpired ? FontWeight.w600 : null,
+                ),
+              ),
+            ),
+          if (anyExpired) ...[
+            const SizedBox(height: AppDimens.s),
+            Text(l10n.licenceStopTrading,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: tone.fg, fontWeight: FontWeight.w600)),
+          ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const Key('dashboard-open-licences'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                    builder: (_) => const LicenceListScreen()),
+              ),
+              child: Text(l10n.openLicences),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

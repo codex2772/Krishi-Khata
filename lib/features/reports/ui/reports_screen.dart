@@ -10,6 +10,8 @@ import '../../../ui/widgets/amount_text.dart';
 import '../../../ui/widgets/grid.dart';
 import '../../../ui/widgets/status_pill.dart';
 import '../../dashboard/ui/dashboard_screen.dart' show ReportKind;
+import '../../inventory/domain/inventory.dart';
+import '../../inventory/ui/write_off_screen.dart';
 import '../../khata/data/collections_repository.dart';
 import '../data/reports_repository.dart';
 import '../domain/reports.dart';
@@ -568,9 +570,18 @@ class _AgingView extends StatelessWidget {
 
 // --- Near expiry ------------------------------------------------------------
 
-class _NearExpiryView extends StatelessWidget {
+class _NearExpiryView extends StatefulWidget {
   const _NearExpiryView({required this.onCsv});
   final ValueChanged<List<List<String>>> onCsv;
+
+  @override
+  State<_NearExpiryView> createState() => _NearExpiryViewState();
+}
+
+class _NearExpiryViewState extends State<_NearExpiryView> {
+  int _reload = 0;
+
+  ValueChanged<List<List<String>>> get onCsv => widget.onCsv;
 
   @override
   Widget build(BuildContext context) {
@@ -579,6 +590,7 @@ class _NearExpiryView extends StatelessWidget {
     final khata = KhataColors.of(context);
 
     return FutureBuilder<List<NearExpiryRow>>(
+      key: ValueKey(_reload),
       future: scope.reports.nearExpiry(),
       builder: (context, snapshot) {
         final rows = snapshot.data ?? const <NearExpiryRow>[];
@@ -615,6 +627,7 @@ class _NearExpiryView extends StatelessWidget {
               KHeaderCell(l10n.colExpiry, width: 120),
               KHeaderCell(l10n.colStatus, width: 170),
               KHeaderCell(l10n.colStock, width: 130, align: TextAlign.right),
+              const KHeaderCell('', width: 130),
             ]),
             Expanded(
               child: ListView.builder(
@@ -642,6 +655,33 @@ class _NearExpiryView extends StatelessWidget {
                     ),
                     kCell(Text('${r.stock.format()} ${r.unit}'),
                         width: 130, align: Alignment.centerRight),
+                    // The write-off action lives where the problem is seen.
+                    kCell(
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          key: Key('near-expiry-writeoff-${r.batchId}'),
+                          onPressed: () async {
+                            final done = await Navigator.of(context)
+                                .push<bool>(MaterialPageRoute(
+                              builder: (_) => WriteOffScreen(
+                                productId: r.productId,
+                                productName: r.productName,
+                                unit: r.unit,
+                                batchId: r.batchId,
+                                batchNumber: r.batchNumber,
+                                reason: WriteOffReason.expired,
+                              ),
+                            ));
+                            if (done == true && mounted) {
+                              setState(() => _reload++);
+                            }
+                          },
+                          child: Text(l10n.writeOffAction),
+                        ),
+                      ),
+                      width: 130,
+                    ),
                   ]);
                 },
               ),

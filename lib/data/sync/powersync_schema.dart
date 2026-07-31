@@ -91,6 +91,7 @@ const schema = Schema([
     Column.text('store_id'),
     Column.text('type'),
     Column.text('number'),
+    Column.text('issuing_authority'),
     Column.text('issued_date'),
     Column.text('expiry_date'),
     Column.text('created_at'),
@@ -227,6 +228,7 @@ const schema = Schema([
     Column.text('source_type'),
     Column.text('source_id'),
     Column.text('note'),
+    Column.text('reason'),
     Column.text('created_at'),
   ], indexes: [
     Index('stock_product', [IndexedColumn('product_id')]),

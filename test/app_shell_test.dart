@@ -17,7 +17,9 @@ import 'support/harness.dart';
 /// them, which the rail-destination assertions cover.
 Future<void> _pumpShell(WidgetTester tester, Harness h,
     {ShellSection? initial}) async {
-  tester.view.physicalSize = const Size(1800, 1400);
+  // Tall enough to lay out the whole Settings page, which has grown
+  // sections (shop details, licences, backup, restore, FCO, sync).
+  tester.view.physicalSize = const Size(1800, 2800);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 

@@ -1,5 +1,6 @@
 import '../../../core/money/money.dart';
 import '../../../core/money/quantity.dart';
+import '../../licences/data/licence_repository.dart';
 
 /// An inclusive calendar date range, `YYYY-MM-DD`. Business dates are calendar
 /// dates, not instants (docs/DECISIONS.md §6), so plain lexicographic string
@@ -62,6 +63,7 @@ class DashboardSummary {
     required this.billCount,
     this.lowStock = const [],
     this.nearExpiry = const [],
+    this.licenceAlerts = const [],
   });
 
   /// Paid at the counter today (Σ `sales.amount_paid_paise`).
@@ -94,6 +96,10 @@ class DashboardSummary {
   /// FutureBuilder that starts its future in `build` re-runs forever.
   final List<LowStockRow> lowStock;
   final List<NearExpiryRow> nearExpiry;
+
+  /// Licences inside 60 days or already lapsed. Trading on a lapsed licence is
+  /// an offence, so these are shown prominently rather than as a badge.
+  final List<LicenceStatus> licenceAlerts;
 
   int get lowStockCount => lowStock.length;
   int get nearExpiryCount => nearExpiry.length;
@@ -180,6 +186,8 @@ class DayBookSummary {
 /// A batch approaching (or past) its expiry date, with the stock still on hand.
 class NearExpiryRow {
   const NearExpiryRow({
+    required this.productId,
+    required this.batchId,
     required this.productName,
     required this.batchNumber,
     required this.expiryDate,
@@ -187,6 +195,10 @@ class NearExpiryRow {
     required this.unit,
     required this.daysToExpiry,
   });
+
+  /// Carried so the near-expiry list can offer a write-off in place.
+  final String productId;
+  final String batchId;
 
   final String productName;
   final String batchNumber;

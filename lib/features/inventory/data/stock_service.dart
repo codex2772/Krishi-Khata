@@ -243,6 +243,39 @@ class StockService {
     );
   }
 
+  /// Write off stock that cannot be sold — expired, damaged, sampled.
+  ///
+  /// Appends a NEGATIVE `write_off` movement (CLAUDE.md §4). It is never a
+  /// mutable stock edit and never a delete: the stock genuinely existed and
+  /// genuinely left, and the FCO register must be able to show both. Written-off
+  /// quantity therefore leaves derived sellable stock AND appears in the
+  /// register as an issue — it does not silently vanish.
+  Future<void> recordWriteOff({
+    required String productId,
+    String? batchId,
+    required int qtyMilli,
+    required String reason,
+    String? note,
+    String? date,
+  }) async {
+    if (qtyMilli <= 0) {
+      throw ArgumentError('Write-off quantity must be greater than zero.');
+    }
+    if (!WriteOffReason.all.contains(reason)) {
+      throw ArgumentError('Unknown write-off reason: $reason');
+    }
+    await _appendMovement(
+      productId: productId,
+      batchId: batchId,
+      type: StockMovementType.writeOff,
+      qtyDeltaMilli: -qtyMilli, // negative: the stock is gone
+      sourceType: StockSource.manual,
+      date: date ?? todayDate(),
+      note: note,
+      reason: reason,
+    );
+  }
+
   Future<void> _appendMovement({
     required String productId,
     String? batchId,
@@ -252,6 +285,7 @@ class StockService {
     String? sourceId,
     required String date,
     String? note,
+    String? reason,
   }) {
     return _db.into(_db.stockMovements).insert(StockMovementsCompanion.insert(
           id: Ids.newId(),
@@ -265,6 +299,7 @@ class StockService {
           batchId: Value(batchId),
           sourceId: Value(sourceId),
           note: Value(note),
+          reason: Value(reason),
         ));
   }
 

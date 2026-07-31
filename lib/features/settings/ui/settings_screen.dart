@@ -1,12 +1,16 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/config/config_keys.dart';
 import '../../../core/config/locale_controller.dart';
+import '../../../core/util/time.dart';
+import '../../../data/local/database.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
 import '../../backup/ui/restore_screen.dart';
+import '../../licences/ui/licence_list_screen.dart';
 
 /// Runtime configuration, all of it read from / written to the `settings` table
 /// (CLAUDE.md §8 — nothing here is hardcoded). Hosts the language toggle, the
@@ -29,6 +33,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _baudRate = TextEditingController();
 
   final _backupFolder = TextEditingController();
+  final _fcoLicence = TextEditingController();
+  final _storeGstin = TextEditingController();
   final _fcoTitle = TextEditingController();
 
   String _scheme = 'composition';
@@ -57,12 +63,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _serialPort.dispose();
     _baudRate.dispose();
     _backupFolder.dispose();
+    _fcoLicence.dispose();
+    _storeGstin.dispose();
     _fcoTitle.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    final config = AppScope.of(context).config;
+    // Everything from the scope is captured BEFORE the first await; reaching
+    // back through `context` afterwards is what the lint is about.
+    final scope = AppScope.of(context);
+    final config = scope.config;
+    final db = scope.db;
+    final storeId = scope.storeId;
     final scheme = await config.getString(ConfigKeys.gstScheme);
     final prefix = await config.getString(ConfigKeys.invoicePrefix);
     final template = await config.getString(ConfigKeys.reminderTemplate);
@@ -77,6 +90,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final showExpiry = await config.getBool(ConfigKeys.fcoShowExpiry);
     final showSupplier = await config.getBool(ConfigKeys.fcoShowSupplier);
     final fcoTitle = await config.getString(ConfigKeys.fcoTitle);
+    // The shop's own FCO licence and GSTIN live on `stores`, not settings.
+    final store = await (db.select(db.stores)
+          ..where((t) => t.id.equals(storeId)))
+        .getSingleOrNull();
     if (!mounted) return;
     setState(() {
       _scheme = scheme == 'regular' ? 'regular' : 'composition';
@@ -93,14 +110,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _fcoShowExpiry = showExpiry ?? true;
       _fcoShowSupplier = showSupplier ?? false;
       _fcoTitle.text = fcoTitle ?? '';
+      _fcoLicence.text = store?.fcoLicense ?? '';
+      _storeGstin.text = store?.gstin ?? '';
     });
   }
 
   static String _flag(bool v) => v ? '1' : '0';
 
+  static String? _blankToNull(String v) {
+    final t = v.trim();
+    return t.isEmpty ? null : t;
+  }
+
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
-    final config = AppScope.of(context).config;
+    final scope = AppScope.of(context);
+    final config = scope.config;
+    final db = scope.db;
+    final storeId = scope.storeId;
     await config.setString(ConfigKeys.gstScheme, _scheme);
     await config.setString(
         ConfigKeys.invoicePrefix, _invoicePrefix.text.trim());
@@ -117,6 +144,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await config.setString(ConfigKeys.fcoShowExpiry, _flag(_fcoShowExpiry));
     await config.setString(ConfigKeys.fcoShowSupplier, _flag(_fcoShowSupplier));
     await config.setString(ConfigKeys.fcoTitle, _fcoTitle.text.trim());
+    await (db.update(db.stores)..where((t) => t.id.equals(storeId)))
+        .write(StoresCompanion(
+      fcoLicense: Value(_blankToNull(_fcoLicence.text)),
+      gstin: Value(_blankToNull(_storeGstin.text)),
+      updatedAt: Value(nowIso()),
+    ));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(l10n.settingsSaved)));
@@ -259,6 +292,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: theme.textTheme.bodyMedium),
             onChanged: (v) => setState(() => _backupOnExit = v),
           ),
+          _Section(title: l10n.storeDetailsSection),
+          TextField(
+            key: const Key('settings-fco-licence'),
+            controller: _fcoLicence,
+            decoration: InputDecoration(labelText: l10n.fieldFcoLicence),
+          ),
+          const SizedBox(height: AppDimens.m),
+          TextField(
+            key: const Key('settings-store-gstin'),
+            controller: _storeGstin,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(labelText: l10n.fieldStoreGstin),
+          ),
+          _Section(title: l10n.licencesSection),
+          Text(l10n.licencesNote, style: theme.textTheme.bodySmall),
+          const SizedBox(height: AppDimens.s),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const Key('settings-open-licences'),
+              icon: const Icon(Icons.verified_outlined, size: 18),
+              label: Text(l10n.openLicences),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                    builder: (_) => const LicenceListScreen()),
+              ),
+            ),
+          ),
           _Section(title: l10n.settingsSectionRestore),
           Text(l10n.settingsRestoreNote, style: theme.textTheme.bodySmall),
           const SizedBox(height: AppDimens.s),
@@ -275,7 +336,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-
           _Section(title: l10n.settingsSectionFco),
           Text(l10n.settingsFcoNote, style: theme.textTheme.bodySmall),
           const SizedBox(height: AppDimens.s),

@@ -29,6 +29,22 @@ class StockSource {
   static const sale = 'sale';
 }
 
+/// Why stock was written off. Stored in `stock_movements.reason` — structured,
+/// because an inspector asking where 50 kg went needs a reason, not prose.
+class WriteOffReason {
+  const WriteOffReason._();
+
+  /// Past its expiry date. Expired fertiliser/pesticide cannot legally be sold.
+  static const expired = 'expired';
+  static const damaged = 'damaged';
+
+  /// Given away as a sample / demonstration.
+  static const sample = 'sample';
+  static const other = 'other';
+
+  static const all = [expired, damaged, sample, other];
+}
+
 /// Common base units. Free-form text is allowed, but these seed the picker.
 class Units {
   const Units._();
