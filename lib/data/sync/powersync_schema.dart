@@ -91,6 +91,8 @@ const schema = Schema([
     Column.text('supplier_invoice_no'),
     Column.text('purchase_date'),
     Column.integer('total_paise'),
+    Column.text('payment_type'),
+    Column.integer('amount_paid_paise'),
     Column.text('created_at'),
     Column.text('updated_at'),
     Column.text('deleted_at'),
@@ -160,7 +162,20 @@ const schema = Schema([
   ], indexes: [
     Index('payments_customer', [IndexedColumn('customer_id')]),
   ]),
-  // --- The two append-only ledgers: no updated_at, no deleted_at ---
+  Table('supplier_payments', [
+    Column.text('store_id'),
+    Column.text('supplier_id'),
+    Column.text('payment_date'),
+    Column.integer('amount_paise'),
+    Column.text('method'),
+    Column.text('note'),
+    Column.text('created_at'),
+    Column.text('updated_at'),
+    Column.text('deleted_at'),
+  ], indexes: [
+    Index('supplier_payments_supplier', [IndexedColumn('supplier_id')]),
+  ]),
+  // --- The THREE append-only ledgers: no updated_at, no deleted_at ---
   Table('ledger_entries', [
     Column.text('store_id'),
     Column.text('customer_id'),
@@ -174,6 +189,21 @@ const schema = Schema([
   ], indexes: [
     Index('ledger_customer', [IndexedColumn('customer_id')]),
     Index('ledger_store', [IndexedColumn('store_id')]),
+  ]),
+  // Parallel to ledger_entries, never merged into it (DECISIONS.md §17).
+  Table('supplier_ledger_entries', [
+    Column.text('store_id'),
+    Column.text('supplier_id'),
+    Column.text('entry_date'),
+    Column.text('type'),
+    Column.integer('amount_paise'),
+    Column.text('source_type'),
+    Column.text('source_id'),
+    Column.text('note'),
+    Column.text('created_at'),
+  ], indexes: [
+    Index('supplier_ledger_supplier', [IndexedColumn('supplier_id')]),
+    Index('supplier_ledger_store', [IndexedColumn('store_id')]),
   ]),
   Table('stock_movements', [
     Column.text('store_id'),

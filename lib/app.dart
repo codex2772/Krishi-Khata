@@ -18,6 +18,9 @@ import 'features/khata/data/ledger_repository.dart';
 import 'features/backup/data/backup_service.dart';
 import 'features/backup/data/restore_service.dart';
 import 'features/khata/data/payment_service.dart';
+import 'features/suppliers/data/supplier_ledger_repository.dart';
+import 'features/suppliers/data/supplier_payment_service.dart';
+import 'features/suppliers/data/supplier_repository.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
 import 'l10n/app_localizations.dart';
@@ -40,6 +43,9 @@ class KrishiKhataApp extends StatelessWidget {
     required this.khata,
     required this.ledger,
     required this.payments,
+    required this.suppliers,
+    required this.supplierLedger,
+    required this.supplierPayments,
     required this.reports,
     required this.backup,
     required this.restore,
@@ -59,6 +65,9 @@ class KrishiKhataApp extends StatelessWidget {
   final KhataRepository khata;
   final LedgerRepository ledger;
   final PaymentService payments;
+  final SupplierRepository suppliers;
+  final SupplierLedgerRepository supplierLedger;
+  final SupplierPaymentService supplierPayments;
   final ReportsRepository reports;
   final BackupService backup;
   final RestoreService restore;
@@ -82,6 +91,9 @@ class KrishiKhataApp extends StatelessWidget {
       khata: khata,
       ledger: ledger,
       payments: payments,
+      suppliers: suppliers,
+      supplierLedger: supplierLedger,
+      supplierPayments: supplierPayments,
       reports: reports,
       backup: backup,
       restore: restore,

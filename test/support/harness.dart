@@ -16,6 +16,9 @@ import 'package:krishi_khata/features/khata/data/ledger_repository.dart';
 import 'package:krishi_khata/features/backup/data/backup_service.dart';
 import 'package:krishi_khata/features/backup/data/restore_service.dart';
 import 'package:krishi_khata/features/khata/data/payment_service.dart';
+import 'package:krishi_khata/features/suppliers/data/supplier_ledger_repository.dart';
+import 'package:krishi_khata/features/suppliers/data/supplier_payment_service.dart';
+import 'package:krishi_khata/features/suppliers/data/supplier_repository.dart';
 import 'package:krishi_khata/features/reports/data/report_exporter.dart';
 import 'package:krishi_khata/features/reports/data/reports_repository.dart';
 import 'package:krishi_khata/core/platform/export_folder.dart';
@@ -36,6 +39,9 @@ class Harness {
   final KhataRepository khata;
   final LedgerRepository ledger;
   final PaymentService payments;
+  final SupplierRepository suppliers;
+  final SupplierLedgerRepository supplierLedger;
+  final SupplierPaymentService supplierPayments;
   final ReportsRepository reports;
   final BackupService backup;
   final RestoreService restore;
@@ -53,6 +59,9 @@ class Harness {
     this.khata,
     this.ledger,
     this.payments,
+    this.suppliers,
+    this.supplierLedger,
+    this.supplierPayments,
     this.reports,
     this.backup,
     this.restore,
@@ -82,6 +91,9 @@ Future<Harness> newHarness({String? scheme}) async {
     KhataRepository(db, storeId: storeId),
     LedgerRepository(db, storeId: storeId),
     PaymentService(db, storeId: storeId),
+    SupplierRepository(db, storeId: storeId),
+    SupplierLedgerRepository(db, storeId: storeId),
+    SupplierPaymentService(db, storeId: storeId),
     ReportsRepository(db, storeId: storeId),
     BackupService(db, config: config, storeId: storeId, folder: folder),
     RestoreService(
@@ -150,6 +162,9 @@ Widget _scope(Harness h, Widget child) => AppScope(
       khata: h.khata,
       ledger: h.ledger,
       payments: h.payments,
+      suppliers: h.suppliers,
+      supplierLedger: h.supplierLedger,
+      supplierPayments: h.supplierPayments,
       reports: h.reports,
       backup: h.backup,
       restore: h.restore,

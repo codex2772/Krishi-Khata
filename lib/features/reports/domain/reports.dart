@@ -56,6 +56,7 @@ class DashboardSummary {
     required this.creditSalesPaise,
     required this.paymentsReceivedPaise,
     required this.totalOutstandingPaise,
+    this.totalPayablePaise = 0,
     required this.billCount,
     this.lowStock = const [],
     this.nearExpiry = const [],
@@ -73,6 +74,11 @@ class DashboardSummary {
   /// Every customer's derived balance, summed (Σ `ledger_entries.amount_paise`).
   final int totalOutstandingPaise;
 
+  /// Every supplier's derived balance, summed — the payables side. Sums a
+  /// DIFFERENT table, so the two can never contaminate each other
+  /// (docs/DECISIONS.md §17).
+  final int totalPayablePaise;
+
   final int billCount;
 
   /// Carried on the summary rather than fetched separately by the widget: a
@@ -89,6 +95,7 @@ class DashboardSummary {
   Money get creditSales => Money(creditSalesPaise);
   Money get paymentsReceived => Money(paymentsReceivedPaise);
   Money get totalOutstanding => Money(totalOutstandingPaise);
+  Money get totalPayable => Money(totalPayablePaise);
   Money get totalSales => Money(totalSalesPaise);
 
   static const empty = DashboardSummary(

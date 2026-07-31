@@ -14,7 +14,11 @@ import 'package:drift/drift.dart';
 /// PowerSyncService. PowerSync's own sync-download writes bypass Drift's
 /// executor, so this only ever sees app-initiated statements.
 class AppendOnlyGuard extends QueryInterceptor {
-  static const protectedTables = {'ledger_entries', 'stock_movements'};
+  static const protectedTables = {
+    'ledger_entries',
+    'supplier_ledger_entries',
+    'stock_movements',
+  };
 
   /// True if [sql] is an UPDATE or DELETE touching an append-only ledger.
   /// Pure function — unit-tested directly (no DB needed).

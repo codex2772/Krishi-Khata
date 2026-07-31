@@ -69,3 +69,41 @@ class StockMovements extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Supplier (payables) ledger. What the shop owes a distributor =
+/// Σ purchases-on-credit − Σ payments out.
+///
+/// A THIRD append-only ledger, parallel to [LedgerEntries] rather than a party
+/// dimension on it — docs/DECISIONS.md §17. The point of the separation is that
+/// khata queries cannot see supplier rows even by accident: they are not in the
+/// table being summed.
+class SupplierLedgerEntries extends Table {
+  @override
+  String get tableName => 'supplier_ledger_entries';
+
+  TextColumn get id => text()();
+  TextColumn get storeId => text().named('store_id')();
+  TextColumn get supplierId => text().named('supplier_id')();
+
+  TextColumn get entryDate => text().named('entry_date')();
+
+  /// 'purchase' (bought on credit), 'payment' (paid the distributor),
+  /// 'opening' (payable carried in), 'adjustment' (reversal/correction).
+  TextColumn get type => text()();
+
+  /// Signed paise, read from the shop's side: positive increases what the shop
+  /// OWES this supplier, negative decreases it. Mirrors the khata convention so
+  /// both ledgers read "positive = the balance is outstanding".
+  IntColumn get amountPaise => integer().named('amount_paise')();
+
+  /// 'purchase' | 'payment' | 'manual' | 'opening'.
+  TextColumn get sourceType => text().named('source_type')();
+  TextColumn get sourceId => text().named('source_id').nullable()();
+  TextColumn get note => text().nullable()();
+
+  /// Write timestamp only. No updated_at: rows are immutable.
+  TextColumn get createdAt => text().named('created_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

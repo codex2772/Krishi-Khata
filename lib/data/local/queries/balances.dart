@@ -40,6 +40,41 @@ extension BalanceQueries on AppDatabase {
     ).watchSingle().map((r) => r.read<int>('bal'));
   }
 
+  /// What the shop owes ONE supplier, in paise. Positive = the shop owes them.
+  ///
+  /// Note this sums `supplier_ledger_entries`, a different table from the khata
+  /// ledger above — the two balances can never contaminate each other because
+  /// the rows do not share a table (docs/DECISIONS.md §17).
+  Future<int> supplierPayablePaise(String supplierId) async {
+    final row = await customSelect(
+      'SELECT COALESCE(SUM(amount_paise), 0) AS bal '
+      'FROM supplier_ledger_entries WHERE supplier_id = ?',
+      variables: [Variable<String>(supplierId)],
+      readsFrom: {supplierLedgerEntries},
+    ).getSingle();
+    return row.read<int>('bal');
+  }
+
+  /// Live payable for one supplier.
+  Stream<int> watchSupplierPayablePaise(String supplierId) {
+    return customSelect(
+      'SELECT COALESCE(SUM(amount_paise), 0) AS bal '
+      'FROM supplier_ledger_entries WHERE supplier_id = ?',
+      variables: [Variable<String>(supplierId)],
+      readsFrom: {supplierLedgerEntries},
+    ).watchSingle().map((r) => r.read<int>('bal'));
+  }
+
+  /// Total payables across all suppliers (the dashboard's "I owe").
+  Stream<int> watchTotalPayablePaise(String storeId) {
+    return customSelect(
+      'SELECT COALESCE(SUM(amount_paise), 0) AS bal '
+      'FROM supplier_ledger_entries WHERE store_id = ?',
+      variables: [Variable<String>(storeId)],
+      readsFrom: {supplierLedgerEntries},
+    ).watchSingle().map((r) => r.read<int>('bal'));
+  }
+
   /// Stock on hand for a product in base-unit milli = Σ qty_delta_milli.
   Future<int> productStockMilli(String productId) async {
     final row = await customSelect(

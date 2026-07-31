@@ -16,6 +16,9 @@ import 'data/local/local_database.dart';
 import 'data/sync/powersync_service.dart';
 import 'features/backup/data/backup_service.dart';
 import 'features/backup/data/restore_service.dart';
+import 'features/suppliers/data/supplier_ledger_repository.dart';
+import 'features/suppliers/data/supplier_payment_service.dart';
+import 'features/suppliers/data/supplier_repository.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
 import 'features/billing/data/batch_repository.dart';
@@ -105,6 +108,9 @@ Future<void> main() async {
     khata: KhataRepository(db, storeId: storeId),
     ledger: LedgerRepository(db, storeId: storeId),
     payments: PaymentService(db, storeId: storeId),
+    suppliers: SupplierRepository(db, storeId: storeId),
+    supplierLedger: SupplierLedgerRepository(db, storeId: storeId),
+    supplierPayments: SupplierPaymentService(db, storeId: storeId),
     reports: ReportsRepository(db, storeId: storeId),
     backup: backup,
     restore: restore,

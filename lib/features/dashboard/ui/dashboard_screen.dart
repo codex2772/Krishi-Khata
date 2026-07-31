@@ -128,10 +128,19 @@ class _TodaySection extends StatelessWidget {
               amount: summary.paymentsReceived,
               accent: khata.received,
             ),
+            // Both sides of the business, side by side: what the shop is owed
+            // and what it owes. A shopkeeper judging whether to buy stock on
+            // credit needs to see them together.
             _StatTile(
-              label: l10n.statOutstanding,
+              label: l10n.statOwedToMe,
               amount: summary.totalOutstanding,
               accent: khata.overdue,
+              emphasise: true,
+            ),
+            _StatTile(
+              label: l10n.statIOwe,
+              amount: summary.totalPayable,
+              accent: khata.owed,
               emphasise: true,
             ),
           ],

@@ -5,6 +5,9 @@ import 'package:krishi_khata/core/platform/export_folder.dart';
 import 'package:krishi_khata/features/backup/data/backup_service.dart';
 import 'package:krishi_khata/features/backup/data/restore_service.dart';
 import 'package:krishi_khata/features/reports/data/report_exporter.dart';
+import 'package:krishi_khata/features/suppliers/data/supplier_ledger_repository.dart';
+import 'package:krishi_khata/features/suppliers/data/supplier_payment_service.dart';
+import 'package:krishi_khata/features/suppliers/data/supplier_repository.dart';
 import 'package:krishi_khata/features/reports/data/reports_repository.dart';
 import 'package:krishi_khata/bootstrap.dart';
 import 'package:krishi_khata/core/config/config_service.dart';
@@ -50,6 +53,9 @@ Widget _wrap(_Ctx c, Widget child) => AppScope(
       khata: KhataRepository(c.db, storeId: c.storeId),
       ledger: LedgerRepository(c.db, storeId: c.storeId),
       payments: PaymentService(c.db, storeId: c.storeId),
+      suppliers: SupplierRepository(c.db, storeId: c.storeId),
+      supplierLedger: SupplierLedgerRepository(c.db, storeId: c.storeId),
+      supplierPayments: SupplierPaymentService(c.db, storeId: c.storeId),
       reports: ReportsRepository(c.db, storeId: c.storeId),
       backup: BackupService(c.db,
           config: c.config,

@@ -50,7 +50,9 @@ SELECT
   (SELECT COALESCE(SUM(amount_paise), 0) FROM payments
      WHERE store_id = ? AND deleted_at IS NULL AND payment_date = ?) AS collected,
   (SELECT COALESCE(SUM(amount_paise), 0) FROM ledger_entries
-     WHERE store_id = ?) AS outstanding
+     WHERE store_id = ?) AS outstanding,
+  (SELECT COALESCE(SUM(amount_paise), 0) FROM supplier_ledger_entries
+     WHERE store_id = ?) AS payable
 ''',
       variables: [
         Variable<String>(storeId), Variable<String>(day), // cash
@@ -58,8 +60,14 @@ SELECT
         Variable<String>(storeId), Variable<String>(day), // bills
         Variable<String>(storeId), Variable<String>(day), // collected
         Variable<String>(storeId), // outstanding
+        Variable<String>(storeId), // payable
       ],
-      readsFrom: {_db.sales, _db.payments, _db.ledgerEntries},
+      readsFrom: {
+        _db.sales,
+        _db.payments,
+        _db.ledgerEntries,
+        _db.supplierLedgerEntries,
+      },
     ).getSingle();
 
     // Each alert list keeps its own (separately tested) definition, and the
@@ -69,6 +77,7 @@ SELECT
       creditSalesPaise: r.read<int>('credit'),
       paymentsReceivedPaise: r.read<int>('collected'),
       totalOutstandingPaise: r.read<int>('outstanding'),
+      totalPayablePaise: r.read<int>('payable'),
       billCount: r.read<int>('bills'),
       lowStock: await lowStock(),
       nearExpiry: await nearExpiry(withinDays: nearExpiryDays),

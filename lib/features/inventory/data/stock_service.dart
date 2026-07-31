@@ -4,6 +4,8 @@ import '../../../core/ids/id_generator.dart';
 import '../../../core/money/quantity.dart';
 import '../../../core/util/time.dart';
 import '../../../data/local/database.dart';
+import '../../billing/domain/billing.dart';
+import '../../suppliers/domain/supplier_ledger.dart';
 import '../domain/inventory.dart';
 
 /// One line of a stock-in (purchase). Creates a batch + an append-only
@@ -65,12 +67,19 @@ class StockService {
   /// Record a purchase: creates the purchase, a batch + purchase_item per line,
   /// and a `purchase_in` movement per line. Returns the purchase id.
   ///
-  /// Everything runs in one transaction so a bill and its stock effects can
-  /// never be half-written.
+  /// When the purchase is not fully paid, the unpaid remainder is appended to
+  /// the supplier ledger as a `purchase` debit — the payables mirror of a credit
+  /// sale writing a khata debit. That needs a supplier: you cannot owe money to
+  /// nobody.
+  ///
+  /// Everything runs in one transaction so a bill, its stock effects and its
+  /// payable can never be half-written.
   Future<String> recordStockIn({
     String? supplierId,
     String? supplierInvoiceNo,
     String? purchaseDate,
+    String paymentType = PaymentType.cash,
+    int? amountPaidPaise,
     required List<StockInLine> lines,
   }) async {
     return _db.transaction<String>(() async {
@@ -84,6 +93,21 @@ class StockService {
             lineAmountPaise(Quantity(line.qtyMilli), line.purchasePricePaise);
       }
 
+      // Default: paid in full at the counter, which is what a cash purchase is.
+      final paid =
+          amountPaidPaise ?? (paymentType == PaymentType.cash ? total : 0);
+      if (paid < 0) {
+        throw ArgumentError('Amount paid cannot be negative.');
+      }
+      if (paid > total) {
+        throw ArgumentError('Amount paid cannot exceed the purchase total.');
+      }
+      final owed = total - paid;
+      if (owed > 0 && (supplierId == null || supplierId.isEmpty)) {
+        throw ArgumentError(
+            'A purchase on credit needs a supplier to owe the money to.');
+      }
+
       await _db.into(_db.purchases).insert(PurchasesCompanion.insert(
             id: purchaseId,
             storeId: storeId,
@@ -93,7 +117,27 @@ class StockService {
             updatedAt: now,
             supplierId: Value(supplierId),
             supplierInvoiceNo: Value(supplierInvoiceNo),
+            paymentType: Value(paymentType),
+            amountPaidPaise: Value(paid),
           ));
+
+      // The payable, appended to the supplier ledger (never a stored balance).
+      if (owed > 0) {
+        await _db
+            .into(_db.supplierLedgerEntries)
+            .insert(SupplierLedgerEntriesCompanion.insert(
+              id: Ids.newId(),
+              storeId: storeId,
+              supplierId: supplierId!,
+              entryDate: date,
+              type: SupplierLedgerType.purchase,
+              amountPaise: owed, // positive: the shop now owes more
+              sourceType: SupplierLedgerSource.purchase,
+              createdAt: now,
+              sourceId: Value(purchaseId),
+              note: Value(supplierInvoiceNo),
+            ));
+      }
 
       for (final line in lines) {
         final batchId = Ids.newId();

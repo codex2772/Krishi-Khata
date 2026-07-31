@@ -18,6 +18,15 @@ class Purchases extends Table {
   TextColumn get purchaseDate => text().named('purchase_date')();
   IntColumn get totalPaise => integer().named('total_paise')();
 
+  /// 'cash' | 'credit' | 'split'. A purchase that is not fully paid creates a
+  /// payable against the supplier (supplier_ledger_entries).
+  TextColumn get paymentType =>
+      text().named('payment_type').withDefault(const Constant('cash'))();
+
+  /// Paid to the distributor now; the remainder becomes a supplier debit.
+  IntColumn get amountPaidPaise =>
+      integer().named('amount_paid_paise').withDefault(const Constant(0))();
+
   TextColumn get createdAt => text().named('created_at')();
   TextColumn get updatedAt => text().named('updated_at')();
   TextColumn get deletedAt => text().named('deleted_at').nullable()();
@@ -119,6 +128,32 @@ class Payments extends Table {
   TextColumn get id => text()();
   TextColumn get storeId => text().named('store_id')();
   TextColumn get customerId => text().named('customer_id')();
+
+  TextColumn get paymentDate => text().named('payment_date')();
+  IntColumn get amountPaise => integer().named('amount_paise')();
+
+  /// 'cash' | 'upi' | 'cheque' | 'bank'.
+  TextColumn get method => text()();
+  TextColumn get note => text().nullable()();
+
+  TextColumn get createdAt => text().named('created_at')();
+  TextColumn get updatedAt => text().named('updated_at')();
+  TextColumn get deletedAt => text().named('deleted_at').nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A payment made TO a supplier. Writing one also appends a negative
+/// `supplier_ledger_entries` row — this table is the document, the ledger is
+/// the truth (mirrors [Payments] on the khata side).
+class SupplierPayments extends Table {
+  @override
+  String get tableName => 'supplier_payments';
+
+  TextColumn get id => text()();
+  TextColumn get storeId => text().named('store_id')();
+  TextColumn get supplierId => text().named('supplier_id')();
 
   TextColumn get paymentDate => text().named('payment_date')();
   IntColumn get amountPaise => integer().named('amount_paise')();

@@ -22,6 +22,8 @@ bucket_definitions:
       - SELECT * FROM sales           WHERE store_id = bucket.store_id
       - SELECT * FROM sale_items      WHERE store_id = bucket.store_id
       - SELECT * FROM payments        WHERE store_id = bucket.store_id
+      - SELECT * FROM supplier_payments WHERE store_id = bucket.store_id
       - SELECT * FROM ledger_entries  WHERE store_id = bucket.store_id
+      - SELECT * FROM supplier_ledger_entries WHERE store_id = bucket.store_id
       - SELECT * FROM stock_movements WHERE store_id = bucket.store_id
       - SELECT * FROM settings        WHERE store_id = bucket.store_id

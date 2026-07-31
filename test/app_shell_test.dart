@@ -35,18 +35,20 @@ void main() {
   setUp(() async => h = await newHarness());
   tearDown(() async => h.close());
 
-  testWidgets('offers all six PLAN §4 sections in the rail', (tester) async {
+  testWidgets('offers every section in the rail, both sides of the business',
+      (tester) async {
     await _pumpShell(tester, h);
 
     final rail =
         tester.widget<NavigationRail>(find.byKey(const Key('app-shell-rail')));
-    expect(rail.destinations, hasLength(6));
+    expect(rail.destinations, hasLength(7));
 
     // Rail labels are the navigation vocabulary from the ARB.
     for (final label in [
       'Dashboard',
       'New Bill',
       'Khata',
+      'Suppliers',
       'Inventory',
       'Reports',
       'Settings',

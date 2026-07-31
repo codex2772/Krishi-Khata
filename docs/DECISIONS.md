@@ -270,3 +270,63 @@ is undone the same way it was made.
 
 A failed restore is always a **no-op, never a partial one**: if validation fails
 at either point the staged file is dropped and the live database is untouched.
+
+## 17. Supplier ledger is a PARALLEL table, not a party dimension
+**Decided 2026-07-31.** The payables side needed a ledger. The choice was to add
+a party dimension (`party_type` customer|supplier) to `ledger_entries`, or to add
+a second table `supplier_ledger_entries`. **Parallel table.**
+
+### The decisive argument: safety by construction
+
+The brief said khata queries must not silently start including supplier rows. On
+a shared table that guarantee is a promise to remember a `WHERE party_type =
+'customer'` on every query, forever, including queries nobody has written yet.
+The one that would have broken immediately is
+`watchTotalOutstandingPaise(storeId)` — `SUM(amount_paise) WHERE store_id = ?`,
+with no customer predicate at all, because it never needed one. On a shared
+table the dashboard's "owed to me" would have silently started including money
+the shop *owes*, with the wrong sign, and no test would have failed.
+
+With a separate table that class of bug is unreachable: khata sums a table that
+does not contain supplier rows. `test/supplier_ledger_test.dart` asserts this
+directly — large payables and receivables coexisting, with total udhaar
+unchanged — but the assertion is a backstop, not the mechanism.
+
+### The other three considerations
+
+- **RLS.** Identical either way in effort: one more table in the append-only
+  policy loop (SELECT + INSERT only, no UPDATE/DELETE policy, so immutability is
+  enforced by Postgres). A shared table would actually have been *worse* — the
+  policies could no longer distinguish the two kinds of row if we ever wanted
+  different access rules for payables.
+- **PowerSync.** One extra `Table(...)` and one extra sync-rule line, both scoped
+  on `store_id` exactly like the others. A shared table would have synced fine
+  too; no advantage either way.
+- **Migration risk.** `ledger_entries.customer_id` is `NOT NULL`. A party
+  dimension means making it nullable and backfilling `party_type='customer'` on
+  an **append-only, immutable** table — a table the app is forbidden to UPDATE
+  and whose RLS has no UPDATE policy. Doable in a migration, but it means the
+  one table we have promised never to rewrite would be rewritten. Adding a new
+  table touches no existing row.
+
+### What it costs
+
+Two statement code paths and two repositories with the same shape. That
+duplication is real, and it is the price paid deliberately: receivables and
+payables are the same structure pointing in opposite directions, and keeping
+them physically apart is what makes each one safe to change alone.
+
+### Sign convention
+
+Mirrors khata, read from the shop's side: **positive increases what the shop
+OWES** this supplier (`purchase`, `opening`), negative decreases it (`payment`).
+Payable = `Σ amount_paise`, one clean sum, exactly like khata outstanding. The
+CHECK constraint enforces the signs per type, as on the other ledger.
+
+### Third ledger, same rules
+
+`supplier_ledger_entries` joins `ledger_entries` and `stock_movements` in
+`AppendOnlyGuard.protectedTables`, so UPDATE/DELETE is refused at the executor
+before it can reach the sync upload queue. Corrections are reversing entries
+pointing at `source_id`. No `updated_at`, no `deleted_at`. CLAUDE.md §4 now
+covers three ledgers, not two.

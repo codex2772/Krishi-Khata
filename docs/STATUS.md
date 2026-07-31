@@ -3,6 +3,14 @@
 **Date:** 2026-07-31
 **Branch inspected:** `feat/ui-design-system` @ `fc0ef4e` (working tree clean)
 
+> **Superseded in part by `feat/supplier-ledger` (2026-07-31).** The payables side now
+> exists: supplier master CRUD, suppliers attached to stock-in, purchases on credit
+> writing a THIRD append-only ledger (`supplier_ledger_entries`), supplier statements,
+> payments out, and "I owe" beside "owed to me" on the dashboard. Parallel table rather
+> than a party dimension on `ledger_entries` — see `docs/DECISIONS.md` §17 for why, and
+> for the silent-contamination bug that choice makes unreachable. Test count 155 → 168.
+> **§2 unchanged: still 0% device-verified on Windows.**
+>
 > **Superseded in part by `feat/restore` (2026-07-31).** Backup was previously
 > write-only — a backup with no restore path is unverified by construction. There is now
 > a Restore screen in Settings, snapshot validation, a pre-restore safety copy, and a

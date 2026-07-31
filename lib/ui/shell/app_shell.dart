@@ -5,13 +5,22 @@ import '../../features/billing/ui/billing_screen.dart';
 import '../../features/dashboard/ui/dashboard_screen.dart';
 import '../../features/inventory/ui/inventory_screen.dart';
 import '../../features/khata/ui/khata_list_screen.dart';
+import '../../features/suppliers/ui/supplier_list_screen.dart';
 import '../../features/reports/ui/reports_screen.dart';
 import '../../features/settings/ui/settings_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme/khata_colors.dart';
 
 /// The six sections from PLAN §4, in the order a shopkeeper's day runs.
-enum ShellSection { dashboard, billing, khata, inventory, reports, settings }
+enum ShellSection {
+  dashboard,
+  billing,
+  khata,
+  suppliers,
+  inventory,
+  reports,
+  settings
+}
 
 /// Desktop navigation shell: a permanent rail down the left, the section
 /// filling the rest.
@@ -72,6 +81,8 @@ class _AppShellState extends State<AppShell> {
             return const BillingScreen();
           case ShellSection.khata:
             return const KhataListScreen();
+          case ShellSection.suppliers:
+            return const SupplierListScreen();
           case ShellSection.inventory:
             return const InventoryScreen();
           case ShellSection.reports:
@@ -88,6 +99,10 @@ class _AppShellState extends State<AppShell> {
       Icons.account_balance_wallet_outlined,
       Icons.account_balance_wallet
     ),
+    ShellSection.suppliers: (
+      Icons.local_shipping_outlined,
+      Icons.local_shipping
+    ),
     ShellSection.inventory: (Icons.inventory_2_outlined, Icons.inventory_2),
     ShellSection.reports: (Icons.assessment_outlined, Icons.assessment),
     ShellSection.settings: (Icons.settings_outlined, Icons.settings),
@@ -97,6 +112,7 @@ class _AppShellState extends State<AppShell> {
         ShellSection.dashboard => l10n.navDashboard,
         ShellSection.billing => l10n.navBilling,
         ShellSection.khata => l10n.navKhata,
+        ShellSection.suppliers => l10n.navSuppliers,
         ShellSection.inventory => l10n.navInventory,
         ShellSection.reports => l10n.navReports,
         ShellSection.settings => l10n.navSettings,

@@ -10,6 +10,7 @@ import '../../../ui/theme/app_dimens.dart';
 import '../../../ui/theme/khata_colors.dart';
 import '../../../ui/widgets/amount_text.dart';
 import '../../../ui/widgets/status_pill.dart';
+import '../../billing/domain/billing.dart';
 import '../data/stock_service.dart';
 
 /// One entered stock-in line, kept in UI state until saved.
@@ -34,6 +35,13 @@ class _StockInScreenState extends State<StockInScreen> {
   List<Product> _products = [];
   Product? _selected;
 
+  // Purchases were previously recorded with no supplier at all; a payable needs
+  // to be owed to somebody.
+  List<Supplier> _suppliers = [];
+  Supplier? _supplier;
+  String _paymentType = PaymentType.cash;
+  final _invoiceNo = TextEditingController();
+
   final _batch = TextEditingController();
   final _expiry = TextEditingController();
   final _qty = TextEditingController();
@@ -45,7 +53,10 @@ class _StockInScreenState extends State<StockInScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadProducts());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadProducts();
+      _loadSuppliers();
+    });
   }
 
   Future<void> _loadProducts() async {
@@ -53,9 +64,14 @@ class _StockInScreenState extends State<StockInScreen> {
     if (mounted) setState(() => _products = list);
   }
 
+  Future<void> _loadSuppliers() async {
+    final list = await AppScope.of(context).suppliers.all();
+    if (mounted) setState(() => _suppliers = list);
+  }
+
   @override
   void dispose() {
-    for (final c in [_batch, _expiry, _qty, _price]) {
+    for (final c in [_batch, _expiry, _qty, _price, _invoiceNo]) {
       c.dispose();
     }
     super.dispose();
@@ -107,7 +123,17 @@ class _StockInScreenState extends State<StockInScreen> {
           .showSnackBar(SnackBar(content: Text(l10n.noLinesYet)));
       return;
     }
+    if (_paymentType != PaymentType.cash && _supplier == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.supplierRequiredForCredit)));
+      return;
+    }
     await AppScope.of(context).stock.recordStockIn(
+      supplierId: _supplier?.id,
+      supplierInvoiceNo:
+          _invoiceNo.text.trim().isEmpty ? null : _invoiceNo.text.trim(),
+      paymentType: _paymentType,
+      amountPaidPaise: _paymentType == PaymentType.credit ? 0 : null,
       lines: [
         for (final l in _lines)
           StockInLine(
@@ -137,6 +163,49 @@ class _StockInScreenState extends State<StockInScreen> {
             padding: const EdgeInsets.all(12),
             child: Column(
               children: [
+                Row(children: [
+                  Expanded(
+                    child: DropdownMenu<Supplier>(
+                      key: const Key('supplier-picker'),
+                      label: Text('${l10n.fieldSupplier} (${l10n.optional})'),
+                      width: double.infinity,
+                      enableFilter: true,
+                      onSelected: (v) => setState(() => _supplier = v),
+                      dropdownMenuEntries: [
+                        for (final s in _suppliers)
+                          DropdownMenuEntry(value: s, label: s.name),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('supplier-invoice-no'),
+                      controller: _invoiceNo,
+                      decoration: InputDecoration(
+                        labelText: '${l10n.billNoLabel} (${l10n.optional})',
+                      ),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SegmentedButton<String>(
+                    key: const Key('purchase-payment-type'),
+                    segments: [
+                      ButtonSegment(
+                          value: PaymentType.cash, label: Text(l10n.payCash)),
+                      ButtonSegment(
+                          value: PaymentType.credit,
+                          label: Text(l10n.payCredit)),
+                    ],
+                    selected: {_paymentType},
+                    onSelectionChanged: (v) =>
+                        setState(() => _paymentType = v.first),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 DropdownMenu<Product>(
                   key: const Key('product-picker'),
                   label: Text(l10n.selectProduct),
