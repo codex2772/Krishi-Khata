@@ -1,49 +1,38 @@
 # Bundled UI font — Noto Sans + Noto Sans Devanagari
 
-Hindi is a launch language, so the app should ship a font with first-class
-Devanagari. **Noto Sans** (Latin/numerals) + **Noto Sans Devanagari** (Hindi)
-is the recommended pair — both are open source (SIL Open Font License 1.1),
-so they can be redistributed inside the app.
+**Status: bundled and active.** The eight static TTFs in this directory are
+committed to the repo, declared in the `fonts:` block of `pubspec.yaml`, and
+selected by the design system via `AppFonts.primary = 'Noto Sans'`
+(`lib/ui/theme/app_typography.dart`). Nothing here needs activating.
 
-The design system is already wired for this pairing; only the binaries and one
-line of config are missing (the font files are **not** committed because no
-redistributable copy was available on the build machine offline).
+Hindi is a launch language, so the app ships a font with first-class Devanagari.
+**Noto Sans** (Latin/numerals) + **Noto Sans Devanagari** (Hindi) are both under
+the SIL Open Font License 1.1, so they can be redistributed inside the app.
 
-## Activate in three steps
+## What is here
 
-1. **Add the `.ttf` files here** (`assets/fonts/`). Download the static TTFs
-   from Google Fonts and keep these exact filenames (they match the `pubspec`
-   block below):
+```
+NotoSans-Regular.ttf              NotoSansDevanagari-Regular.ttf
+NotoSans-Medium.ttf     (w500)    NotoSansDevanagari-Medium.ttf     (w500)
+NotoSans-SemiBold.ttf   (w600)    NotoSansDevanagari-SemiBold.ttf   (w600)
+NotoSans-Bold.ttf       (w700)    NotoSansDevanagari-Bold.ttf       (w700)
+```
 
-   ```
-   NotoSans-Regular.ttf
-   NotoSans-Medium.ttf
-   NotoSans-SemiBold.ttf
-   NotoSans-Bold.ttf
-   NotoSansDevanagari-Regular.ttf
-   NotoSansDevanagari-Medium.ttf
-   NotoSansDevanagari-SemiBold.ttf
-   NotoSansDevanagari-Bold.ttf
-   ```
+Sources (OFL): <https://fonts.google.com/noto/specimen/Noto+Sans> and
+<https://fonts.google.com/noto/specimen/Noto+Sans+Devanagari>.
 
-   Sources (OFL): <https://fonts.google.com/noto/specimen/Noto+Sans> and
-   <https://fonts.google.com/noto/specimen/Noto+Sans+Devanagari>.
+## Verified
 
-2. **Uncomment the `fonts:` block** in `pubspec.yaml` (see the marked section
-   under `flutter:`).
+`test/hindi_theme_smoke_test.dart` renders Inventory, Khata list, Customer
+statement + Record payment, and Billing under the `hi` locale with the real
+theme, asserting no overflow. Those tests exercise these files.
 
-3. **Point the theme at it** — in `lib/ui/theme/app_typography.dart` set:
+**Not verified:** how the faces hint and rasterise at Windows DPI on a real
+laptop — the app has never been compiled for Windows (docs/STATUS.md §2).
 
-   ```dart
-   static const String? primary = 'Noto Sans';
-   ```
+## Replacing or adding a face
 
-   Then `flutter pub get`. Nothing else changes: the type scale, weights,
-   tabular figures and Devanagari line-heights are already in place.
-
-## Until then
-
-`AppFonts.primary` is `null`, so Latin/numerals use the platform default and
-Devanagari resolves through `AppFonts.fallback` (Nirmala UI on the Windows
-target, Kohinoor/Sangam on macOS, Noto on Linux). Tabular figures and the
-Hindi-safe line-heights are active regardless of which face is used.
+Keep the filenames above (they are referenced literally by `pubspec.yaml`), drop
+the new TTFs in, and run `flutter pub get`. To add a language with a different
+script, add its Noto face here plus a `family:` entry, then extend
+`AppFonts.fallback` in `lib/ui/theme/app_typography.dart`.

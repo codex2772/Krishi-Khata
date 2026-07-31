@@ -2,7 +2,14 @@
 
 Software for fertilizer & agri-input retail stores (Krishi Kendras) in India.
 
-> **Status:** Planning phase — agreed before scaffolding. No feature code written yet.
+> **Status:** Phase 1 in progress. This document is the agreed *target*; it is not a
+> record of what is built. Products/batches/stock-in, billing (composition Bill of
+> Supply + subsidised PoS capture) and khata (ledger, statements, payments,
+> reminders) exist; dashboard, reports and auto-backup do not.
+>
+> **For actual build state, read `docs/STATUS.md`** — module percentages, test
+> coverage, open gates, and what has never run on a real device. Where this plan
+> and the code disagree, `docs/STATUS.md` §5 lists the deviations.
 
 ---
 

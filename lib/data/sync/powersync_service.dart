@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:powersync/powersync.dart';
 
+import '../../core/auth/session_controller.dart';
 import '../local/append_only_guard.dart';
 import '../local/database.dart';
 import 'connector.dart';
@@ -13,7 +14,7 @@ import 'powersync_schema.dart';
 /// wraps it. This is the one place the two "who owns the connection?" concerns
 /// are reconciled: **PowerSync opens the DB; Drift borrows it** via
 /// `SqliteAsyncDriftConnection` (CLAUDE.md architecture map).
-class PowerSyncService {
+class PowerSyncService implements SyncSession {
   PowerSyncService({required this.powerSyncUrl});
 
   final String powerSyncUrl;
@@ -42,13 +43,16 @@ class PowerSyncService {
   }
 
   /// Begin syncing with the backend. Requires an authenticated Supabase session
-  /// (the connector returns null credentials otherwise, and sync stays idle).
+  /// (the connector returns null credentials otherwise, and sync stays idle) —
+  /// so this is called from [SessionController.signIn], never at startup.
+  @override
   Future<void> connect() async {
     await powerSync.connect(
       connector: SupabaseConnector(powerSyncUrl: powerSyncUrl),
     );
   }
 
+  @override
   Future<void> disconnect() => powerSync.disconnect();
 
   /// Wipe local data on sign-out so the next user starts clean.

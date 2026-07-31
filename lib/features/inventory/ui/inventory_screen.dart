@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/auth/session_controller.dart';
 import '../../../core/money/quantity.dart';
 import '../../../features/billing/ui/billing_screen.dart';
 import '../../../features/billing/ui/subsidized_capture_screen.dart';
 import '../../../features/khata/ui/khata_list_screen.dart';
+import '../../../features/settings/ui/settings_screen.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
 import '../../../ui/theme/app_typography.dart';
@@ -20,7 +22,11 @@ import 'stock_in_screen.dart';
 /// Inventory list: keyboard-driven search + barcode-wedge input, each product
 /// shown with its DERIVED stock (never a stored balance).
 class InventoryScreen extends StatefulWidget {
-  const InventoryScreen({super.key});
+  const InventoryScreen({super.key, this.session});
+
+  /// Passed through to Settings so it can show sync status / sign out. Null in
+  /// tests and in local-only builds.
+  final SessionController? session;
 
   @override
   State<InventoryScreen> createState() => _InventoryScreenState();
@@ -90,6 +96,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
             tooltip: l10n.openingStockAction,
             icon: const Icon(Icons.playlist_add),
             onPressed: () => _push(const OpeningStockScreen()),
+          ),
+          IconButton(
+            tooltip: l10n.navSettings,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => _push(SettingsScreen(session: widget.session)),
           ),
         ],
       ),

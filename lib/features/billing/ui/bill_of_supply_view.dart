@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app_scope.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/quantity.dart';
+import '../../../core/platform/link_launcher.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
 import '../../../ui/widgets/amount_text.dart';
 import '../output/bill_of_supply.dart';
 import '../output/escpos.dart';
+import '../output/printing/print_receipt.dart';
 import '../output/whatsapp_share.dart';
 
 /// Build the printed/shared bill labels from ARB, so no bill string is hardcoded
@@ -55,12 +58,7 @@ class BillOfSupplyView extends StatelessWidget {
           IconButton(
             tooltip: l10n.printThermal,
             icon: const Icon(Icons.print_outlined),
-            onPressed: () {
-              final bytes = EscPos.encodeBillOfSupply(doc, labels);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(l10n.printReady(bytes.length))),
-              );
-            },
+            onPressed: () => _print(context, labels),
           ),
         ],
       ),
@@ -139,10 +137,38 @@ class BillOfSupplyView extends StatelessWidget {
     return '${doc.customerName}$village';
   }
 
+  /// Encode and send to the real printer. The result is reported as-is —
+  /// success, "no printer", or the OS error. See
+  /// features/billing/output/printing/windows_raw_printer.dart for the seam.
+  Future<void> _print(BuildContext context, BillLabels labels) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final config = AppScope.of(context).config;
+
+    final bytes = EscPos.encodeBillOfSupply(doc, labels);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.printing)));
+
+    final result = await printReceipt(bytes, config: config);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(describePrintResult(result, l10n))));
+  }
+
   Future<void> _share(BuildContext context, BillLabels labels) async {
     final l10n = AppLocalizations.of(context);
     final uri = WhatsAppShare.forBill(doc, labels);
     final message = renderReceiptText(doc, labels);
+
+    // Honest about the deep-link limitation — WhatsApp opens with the text
+    // pre-filled and the user taps send; no PDF is attached.
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.whatsappShareNote)));
+
+    if (await const LinkLauncher().open(uri)) return;
+
+    // Launch failed (no WhatsApp / no handler): fall back to the copy path
+    // rather than silently doing nothing.
+    if (!context.mounted) return;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -152,9 +178,7 @@ class BillOfSupplyView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Honest about the deep-link limitation — we don't fake a PDF send.
-              Text(l10n.whatsappShareNote,
-                  style: Theme.of(ctx).textTheme.bodySmall),
+              Text(l10n.shareFailed, style: Theme.of(ctx).textTheme.bodySmall),
               const SizedBox(height: 12),
               SelectableText(uri.toString(),
                   style: const TextStyle(fontFamily: 'monospace')),

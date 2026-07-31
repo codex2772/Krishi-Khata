@@ -7,7 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'bootstrap.dart';
+import 'core/auth/session_controller.dart';
 import 'core/config/env.dart';
+import 'core/config/locale_controller.dart';
 import 'data/local/database.dart';
 import 'data/local/local_database.dart';
 import 'data/sync/powersync_service.dart';
@@ -24,10 +26,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Offline-first: the app always has a working local DB. When the backend is
-  // configured we use the PowerSync-backed local DB (and connect after auth,
-  // in a later slice); otherwise a plain local SQLite DB. Either way, this
-  // slice runs entirely against local Drift — no dependency on sync being live.
+  // configured we use the PowerSync-backed local DB; otherwise a plain local
+  // SQLite DB. Either way the app runs entirely against local Drift — nothing
+  // here depends on sync being live.
+  //
+  // Sync is NOT started at boot. PowerSync's connector authenticates from the
+  // Supabase session, so connecting before sign-in leaves it permanently idle.
+  // SessionController.signIn is what calls connect().
   final AppDatabase db;
+  final SessionController session;
   if (Env.isConfigured) {
     await Supabase.initialize(
       url: Env.supabaseUrl,
@@ -37,18 +44,23 @@ Future<void> main() async {
     final sync = PowerSyncService(powerSyncUrl: Env.powerSyncUrl);
     await sync.initialize();
     db = sync.db;
+    session = SessionController(auth: SupabaseAuthenticator(), sync: sync);
   } else {
     final dir = await getApplicationSupportDirectory();
     db = openLocalDatabase(file: File(p.join(dir.path, 'krishi_khata.db')));
+    session = SessionController.localOnly();
   }
 
   final storeId = await ensureLocalStore(db);
   final config = await bootstrapConfig(db, storeId);
+  final localeController = await LocaleController.load(config);
 
   runApp(KrishiKhataApp(
     db: db,
     storeId: storeId,
     config: config,
+    session: session,
+    localeController: localeController,
     products: ProductRepository(db, storeId: storeId),
     stock: StockService(db, storeId: storeId),
     billing: BillingService(db, storeId: storeId, config: config),

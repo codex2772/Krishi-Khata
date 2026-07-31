@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../app_scope.dart';
 import '../../../core/config/config_keys.dart';
 import '../../../core/money/money.dart';
+import '../../../core/platform/link_launcher.dart';
 import '../../../data/local/database.dart';
 import '../../../data/local/queries/balances.dart';
 import '../../../l10n/app_localizations.dart';
@@ -120,9 +121,19 @@ class CustomerStatementScreen extends StatelessWidget {
         await scope.config.getString(ConfigKeys.reminderTemplate) ?? '';
     final outstanding = await scope.db.customerOutstandingPaise(customer.id);
     final message = template
-        .replaceAll('{name}', customer.name)
-        .replaceAll('{amount}', Money(outstanding).format());
+        .replaceAll(ReminderTokens.name, customer.name)
+        .replaceAll(ReminderTokens.amount, Money(outstanding).format());
     final uri = WhatsAppShare.uri(phone: customer.phone, message: message);
+    if (!context.mounted) return;
+
+    // Honest about the deep-link: WhatsApp opens with the reminder pre-filled
+    // and the shopkeeper taps send; nothing goes out automatically.
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.reminderNote)));
+
+    if (await const LinkLauncher().open(uri)) return;
+
+    // Launch failed: fall back to showing the message so it can still be sent.
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,
@@ -133,10 +144,7 @@ class CustomerStatementScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Honest about the deep-link: it pre-fills the text; nothing is
-              // sent automatically and no document is attached.
-              Text(l10n.reminderNote,
-                  style: Theme.of(ctx).textTheme.bodySmall),
+              Text(l10n.shareFailed, style: Theme.of(ctx).textTheme.bodySmall),
               const SizedBox(height: 12),
               Text(message),
               const SizedBox(height: 12),

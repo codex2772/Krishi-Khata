@@ -8,11 +8,10 @@ import 'package:flutter/material.dart';
 /// bundled yet) — covering Windows (Nirmala UI), macOS (Kohinoor / Sangam) and
 /// Linux (Noto).
 ///
-/// To bundle Noto Sans + Noto Sans Devanagari (recommended, see
-/// `assets/fonts/README.md`): drop the `.ttf` files in `assets/fonts/`,
-/// uncomment the `fonts:` block in `pubspec.yaml`, and set [primary] to
-/// `'Noto Sans'`. Everything else (scale, weights, tabular figures, Devanagari
-/// line-heights) is already wired and needs no change.
+/// Noto Sans + Noto Sans Devanagari **are bundled and active** — the TTFs are
+/// committed under `assets/fonts/` and declared in `pubspec.yaml` (see
+/// `assets/fonts/README.md`). The scale, weights, tabular figures and
+/// Devanagari line-heights below apply regardless of which face resolves.
 abstract final class AppFonts {
   /// Bundled UI family, or `null` to use the platform default. Devanagari still
   /// resolves through [fallback] either way. (Kept nullable by design — the app

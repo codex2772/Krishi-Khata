@@ -41,6 +41,19 @@ dependencies:
   path_provider: ^2.1.6
   intl: any
 
+  # Opens the WhatsApp `wa.me` deep-link in the real WhatsApp app / browser.
+  # Already present transitively (supabase_flutter); promoted to a direct dep
+  # because we call it ourselves.
+  url_launcher: ^6.3.2
+
+  # Windows-only receipt printing. `win32` + `ffi` let us call the Win32 print
+  # spooler (RAW datatype) and open a COM port directly, with NO platform plugin
+  # and therefore no native runner code of our own. Both are pure-Dart FFI
+  # bindings: they resolve and analyze on every platform, and are only *invoked*
+  # behind `Platform.isWindows` (see features/billing/output/printing/).
+  win32: ^5.14.0
+  ffi: ^2.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -3,6 +3,7 @@ import 'package:krishi_khata/app_scope.dart';
 import 'package:krishi_khata/bootstrap.dart';
 import 'package:krishi_khata/core/config/config_keys.dart';
 import 'package:krishi_khata/core/config/config_service.dart';
+import 'package:krishi_khata/core/config/locale_controller.dart';
 import 'package:krishi_khata/data/local/database.dart';
 import 'package:krishi_khata/data/local/local_database.dart';
 import 'package:krishi_khata/features/billing/data/batch_repository.dart';
@@ -72,18 +73,33 @@ Future<Harness> newHarness({String? scheme}) async {
 
 /// Wrap a screen with the store's [AppScope] + a localized [MaterialApp]. The
 /// screen is the home route. Pass [locale] to force a language (e.g. `hi`) and
-/// [theme] to render under the real design system.
-Widget wrapScreen(Harness h, Widget child, {Locale? locale, ThemeData? theme}) =>
+/// [theme] to render under the real design system. Pass [localeController] when
+/// the screen under test switches the language at runtime.
+Widget wrapScreen(
+  Harness h,
+  Widget child, {
+  Locale? locale,
+  ThemeData? theme,
+  LocaleController? localeController,
+}) =>
     _scope(
       h,
-      MaterialApp(
-        locale: locale,
-        theme: theme,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: child,
+      _maybeLocaleScope(
+        localeController,
+        MaterialApp(
+          locale: locale,
+          theme: theme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: child,
+        ),
       ),
     );
+
+Widget _maybeLocaleScope(LocaleController? controller, Widget child) =>
+    controller == null
+        ? child
+        : LocaleScope(controller: controller, child: child);
 
 /// Like [wrapScreen] but the screen is *pushed* over a trivial launcher, so a
 /// screen that calls `Navigator.pop` on save has a route to return to.

@@ -1,0 +1,273 @@
+import 'package:flutter/material.dart';
+
+import '../../../app_scope.dart';
+import '../../../core/auth/session_controller.dart';
+import '../../../core/config/config_keys.dart';
+import '../../../core/config/locale_controller.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../ui/theme/app_dimens.dart';
+
+/// Runtime configuration, all of it read from / written to the `settings` table
+/// (CLAUDE.md §8 — nothing here is hardcoded). Hosts the language toggle, the
+/// GST scheme, the invoice prefix, the reminder template and the printer target.
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key, this.session});
+
+  /// Null in a local-only build; the Sync section then explains why.
+  final SessionController? session;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  final _invoicePrefix = TextEditingController();
+  final _reminderTemplate = TextEditingController();
+  final _printerName = TextEditingController();
+  final _serialPort = TextEditingController();
+  final _baudRate = TextEditingController();
+
+  String _scheme = 'composition';
+  String? _language; // null = follow system
+  bool _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loaded) {
+      _loaded = true;
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _invoicePrefix.dispose();
+    _reminderTemplate.dispose();
+    _printerName.dispose();
+    _serialPort.dispose();
+    _baudRate.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final config = AppScope.of(context).config;
+    final scheme = await config.getString(ConfigKeys.gstScheme);
+    final prefix = await config.getString(ConfigKeys.invoicePrefix);
+    final template = await config.getString(ConfigKeys.reminderTemplate);
+    final printer = await config.getString(ConfigKeys.printerName);
+    final port = await config.getString(ConfigKeys.printerSerialPort);
+    final baud = await config.getString(ConfigKeys.printerBaudRate);
+    final language = await config.getString(ConfigKeys.language);
+    if (!mounted) return;
+    setState(() {
+      _scheme = scheme == 'regular' ? 'regular' : 'composition';
+      _invoicePrefix.text = prefix ?? '';
+      _reminderTemplate.text = template ?? '';
+      _printerName.text = printer ?? '';
+      _serialPort.text = port ?? '';
+      _baudRate.text = baud ?? '';
+      _language = (language == 'en' || language == 'hi') ? language : null;
+    });
+  }
+
+  Future<void> _save() async {
+    final l10n = AppLocalizations.of(context);
+    final config = AppScope.of(context).config;
+    await config.setString(ConfigKeys.gstScheme, _scheme);
+    await config.setString(
+        ConfigKeys.invoicePrefix, _invoicePrefix.text.trim());
+    await config.setString(
+        ConfigKeys.reminderTemplate, _reminderTemplate.text.trim());
+    await config.setString(ConfigKeys.printerName, _printerName.text.trim());
+    await config.setString(
+        ConfigKeys.printerSerialPort, _serialPort.text.trim());
+    await config.setString(ConfigKeys.printerBaudRate, _baudRate.text.trim());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.settingsSaved)));
+  }
+
+  /// Language applies immediately — waiting for a Save button to change the UI
+  /// language would be the wrong feel, and it is persisted either way.
+  Future<void> _setLanguage(String? code) async {
+    setState(() => _language = code);
+    final controller = LocaleScope.maybeOf(context);
+    if (controller != null) {
+      await controller.setLanguage(code);
+    } else {
+      // No live locale scope (e.g. an isolated test): still persist the choice.
+      await AppScope.of(context).config.setString(ConfigKeys.language, code ?? '');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.navSettings),
+        actions: [
+          TextButton(
+            key: const Key('settings-save'),
+            onPressed: _save,
+            child: Text(l10n.kbdSave),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: AppDimens.screenPad,
+        children: [
+          _Section(title: l10n.settingsSectionLanguage),
+          SegmentedButton<String>(
+            key: const Key('settings-language'),
+            segments: [
+              ButtonSegment(
+                value: '',
+                label: Text(l10n.settingsLanguageSystem),
+              ),
+              ButtonSegment(
+                value: 'en',
+                label: Text(l10n.settingsLanguageEnglish),
+              ),
+              ButtonSegment(
+                value: 'hi',
+                label: Text(l10n.settingsLanguageHindi),
+              ),
+            ],
+            selected: {_language ?? ''},
+            onSelectionChanged: (s) =>
+                _setLanguage(s.first.isEmpty ? null : s.first),
+          ),
+
+          _Section(title: l10n.settingsSectionBilling),
+          SegmentedButton<String>(
+            key: const Key('settings-scheme'),
+            segments: [
+              ButtonSegment(
+                value: 'composition',
+                label: Text(l10n.settingsSchemeComposition),
+              ),
+              ButtonSegment(
+                value: 'regular',
+                label: Text(l10n.settingsSchemeRegular),
+              ),
+            ],
+            selected: {_scheme},
+            onSelectionChanged: (s) => setState(() => _scheme = s.first),
+          ),
+          const SizedBox(height: AppDimens.s),
+          Text(l10n.settingsGstSchemeNote, style: theme.textTheme.bodySmall),
+          const SizedBox(height: AppDimens.m),
+          TextField(
+            key: const Key('settings-invoice-prefix'),
+            controller: _invoicePrefix,
+            decoration: InputDecoration(labelText: l10n.settingsInvoicePrefix),
+          ),
+          const SizedBox(height: AppDimens.m),
+          TextField(
+            key: const Key('settings-reminder-template'),
+            controller: _reminderTemplate,
+            maxLines: 3,
+            decoration: InputDecoration(
+              labelText: l10n.settingsReminderTemplate,
+              // Generated params are alphabetical: (amount, name).
+              helperText: l10n.settingsReminderTemplateHint(
+                  ReminderTokens.amount, ReminderTokens.name),
+              helperMaxLines: 2,
+            ),
+          ),
+
+          _Section(title: l10n.settingsSectionPrinting),
+          TextField(
+            key: const Key('settings-printer-name'),
+            controller: _printerName,
+            decoration: InputDecoration(
+              labelText: l10n.settingsPrinterName,
+              helperText: l10n.settingsPrinterNameHint,
+              helperMaxLines: 2,
+            ),
+          ),
+          const SizedBox(height: AppDimens.m),
+          TextField(
+            key: const Key('settings-serial-port'),
+            controller: _serialPort,
+            decoration: InputDecoration(
+              labelText: l10n.settingsSerialPort,
+              helperText: l10n.settingsSerialPortHint,
+              helperMaxLines: 2,
+            ),
+          ),
+          const SizedBox(height: AppDimens.m),
+          TextField(
+            key: const Key('settings-baud-rate'),
+            controller: _baudRate,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: l10n.settingsBaudRate),
+          ),
+
+          _Section(title: l10n.settingsSectionSync),
+          _SyncStatus(session: widget.session),
+          const SizedBox(height: AppDimens.xl),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncStatus extends StatelessWidget {
+  const _SyncStatus({this.session});
+  final SessionController? session;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final s = session;
+
+    if (s == null || !s.syncAvailable) {
+      return Text(l10n.settingsSyncLocalOnly, style: theme.textTheme.bodySmall);
+    }
+    return AnimatedBuilder(
+      animation: s,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.isSignedIn
+                ? l10n.settingsSyncSignedIn
+                : l10n.settingsSyncSignedOut,
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppDimens.s),
+          if (s.isSignedIn)
+            OutlinedButton(
+              key: const Key('settings-sign-out'),
+              onPressed: s.signOut,
+              child: Text(l10n.signOut),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppDimens.xl, bottom: AppDimens.m),
+      child: Text(
+        title,
+        style: theme.textTheme.titleSmall
+            ?.copyWith(color: theme.colorScheme.primary),
+      ),
+    );
+  }
+}

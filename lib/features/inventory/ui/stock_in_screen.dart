@@ -188,7 +188,7 @@ class _StockInScreenState extends State<StockInScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: FilterChip(
-                        label: const Text('packs'),
+                        label: Text(l10n.packsLabel),
                         selected: _inPacks,
                         onSelected: (v) => setState(() => _inPacks = v),
                       ),
