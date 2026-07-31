@@ -1,12 +1,18 @@
 import 'package:powersync/powersync.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'crud_uploader.dart';
+
 /// Bridges PowerSync to the Supabase backend:
 ///  - [fetchCredentials] hands PowerSync the current Supabase JWT.
 ///  - [uploadData] drains the local CRUD queue and applies it to Postgres.
 ///
 /// The PowerSync instance must be configured to trust Supabase's JWKS so the
 /// Supabase access token authenticates the sync stream.
+///
+/// The drain loop itself lives in `crud_uploader.dart` (Flutter-free) so that
+/// `test_native/sync_round_trip_test.dart` can exercise the real upload logic
+/// under `dart test` — only the transport below is Supabase-specific.
 class SupabaseConnector extends PowerSyncBackendConnector {
   /// The PowerSync instance URL (from the PowerSync dashboard), NOT the Supabase
   /// URL.
@@ -27,46 +33,38 @@ class SupabaseConnector extends PowerSyncBackendConnector {
   }
 
   @override
-  Future<void> uploadData(PowerSyncDatabase database) async {
-    final batch = await database.getCrudBatch();
-    if (batch == null) return; // nothing queued
+  Future<void> uploadData(PowerSyncDatabase database) =>
+      uploadCrudBatch(database, _SupabaseGateway(_client));
+}
 
+/// [RestGateway] over supabase_flutter. Translates Postgrest failures into
+/// [FatalUploadException] so the retry decision stays in one place.
+class _SupabaseGateway implements RestGateway {
+  _SupabaseGateway(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  Future<void> upsert(String table, Map<String, dynamic> row) =>
+      _guard(() => _client.from(table).upsert(row));
+
+  @override
+  Future<void> update(String table, String id, Map<String, dynamic> values) =>
+      _guard(() => _client.from(table).update(values).eq('id', id));
+
+  @override
+  Future<void> delete(String table, String id) =>
+      _guard(() => _client.from(table).delete().eq('id', id));
+
+  Future<void> _guard(Future<void> Function() action) async {
     try {
-      for (final op in batch.crud) {
-        final table = _client.from(op.table);
-        switch (op.op) {
-          case UpdateType.put:
-            // Insert-or-update: opData holds the changed columns; add the id.
-            final row = {...?op.opData, 'id': op.id};
-            await table.upsert(row);
-            break;
-          case UpdateType.patch:
-            await table.update(op.opData ?? const {}).eq('id', op.id);
-            break;
-          case UpdateType.delete:
-            await table.delete().eq('id', op.id);
-            break;
-        }
-      }
-      // Only ack once every op in the batch is applied server-side.
-      await batch.complete();
+      await action();
     } on PostgrestException catch (e) {
-      if (_isFatal(e)) {
-        // Permanent rejection (bad data / RLS / immutable-ledger UPDATE attempt):
-        // acking prevents the queue from getting permanently stuck. Log upstream.
-        await batch.complete();
-      } else {
-        // Transient (network, 5xx): rethrow so PowerSync retries later.
-        rethrow;
+      final code = e.code ?? '';
+      if (FatalUploadException.isFatalCode(code)) {
+        throw FatalUploadException(code, e.message);
       }
+      rethrow; // transient (network, 5xx) → PowerSync retries
     }
-  }
-
-  /// Postgres error classes we treat as permanent (do not retry).
-  bool _isFatal(PostgrestException e) {
-    final code = e.code ?? '';
-    // 23xxx = integrity constraint violation; 42501 = insufficient privilege
-    // (e.g. an UPDATE/DELETE blocked on an append-only ledger).
-    return code.startsWith('23') || code == '42501';
   }
 }

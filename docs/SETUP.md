@@ -63,6 +63,39 @@ flutter test integration_test/sync_smoke_test.dart \
 ```
 It inserts a row locally and asserts it reaches Postgres, then inserts one in
 Postgres and asserts it reaches the device. Without the defines it **skips**.
+This one needs a runnable device (Windows target, or a Mac with Xcode).
+
+### 7b. Pure-Dart sync round-trip (no device, no Xcode, no Flutter)
+
+Same round trip under `dart test`, with **no Flutter binding and no platform
+runner** — so it runs on a bare Mac with only the Dart/Flutter SDK installed:
+
+```
+tools/local-backend/setup.sh          # brings the stack up, prints the creds
+
+SUPABASE_URL=http://localhost:8000 \
+SUPABASE_ANON_KEY=<anon jwt from setup.sh> \
+POWERSYNC_URL=http://localhost:8080 \
+TEST_EMAIL=pilot@example.com TEST_PASSWORD=password123 \
+TEST_STORE_ID=11111111-1111-1111-1111-111111111111 \
+dart test test_native/sync_round_trip_test.dart --reporter expanded
+```
+
+(`-DNAME=value` defines work instead of env vars. Without creds it **skips**.)
+
+The native SQLite and the PowerSync core extension come from the `sqlite3` and
+`powersync` packages' own **build hooks** (Dart native assets) — no
+`sqlite3_flutter_libs`, and no Homebrew SQLite needed. `dart test` runs those
+hooks automatically; you will see `Running build hooks...` on first run.
+
+**Note the tests under `test_native/` are NOT part of `flutter test`.** Run them
+explicitly with the path above; a bare `dart test` would try to load the Flutter
+widget tests in `test/` and fail.
+
+What this does and does not prove is spelled out in the file header and in
+`docs/STATUS.md` §2a — in short: the SDK, the Drift↔PowerSync handshake and both
+sync directions are proven; **Flutter plugin linking is not**, and still needs a
+real Windows build.
 
 ## Local UI preview in a browser (no Windows / no PowerSync)
 

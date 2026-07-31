@@ -57,6 +57,12 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Pure-Dart test runner. Needed for test_native/ — the PowerSync round-trip
+  # runs under `dart test` with no Flutter binding (see docs/SETUP.md).
+  test: any
+  # Plain HTTP for the pure-Dart PowerSync round-trip (GoTrue + PostgREST),
+  # standing in for supabase_flutter which cannot load outside Flutter.
+  http: any
   integration_test:
     sdk: flutter
   drift_dev: 2.34.0 # generator for drift 2.34.2

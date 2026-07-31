@@ -157,3 +157,36 @@ means another platform plugin that cannot be verified without the Windows runner
 and backup is the one feature that must work when everything else does not. It
 defaults to `Documents/Krishi Khata Backups`, so a shop that never opens Settings
 still gets backups. Revisit once the Windows build is proven.
+
+## 13. The CRUD upload loop is Flutter-free so it can be tested for real
+**Decided 2026-07-31.** `SupabaseConnector` needs `supabase_flutter`, which
+cannot load outside a Flutter binding — so as written, the upload path could only
+ever be proven by a device build.
+
+The drain loop now lives in `lib/data/sync/crud_uploader.dart` behind a minimal
+`RestGateway` (upsert / update / delete) plus a `FatalUploadException` carrying
+the SQLSTATE. Production implements the gateway over the Supabase client; the
+pure-Dart round-trip test implements it over raw HTTP to PostgREST. **Both drive
+the same `uploadCrudBatch`**, so the test exercises the real upload logic rather
+than a copy of it — including the rule that a permanent rejection (23xxx / 42501,
+which is what an UPDATE on an append-only ledger produces) is acked so the queue
+cannot jam, while transient errors propagate for retry.
+
+What stays unexecuted is the ~30-line Supabase transport wrapper. That is a much
+smaller unverified surface than the whole upload path was.
+
+## 14. PowerSync runs under `dart test` — no Flutter, no Xcode
+**Verified 2026-07-31.** `powersync` 2.3.1 is a pure-Dart package (no `flutter`
+dependency) that ships its native code through **Dart build hooks**: it downloads
+the Rust core extension and registers it as a `CodeAsset`, and `sqlite3` 3.5.0
+bundles SQLite the same way. `dart test` runs those hooks, so
+`test_native/sync_round_trip_test.dart` proves the whole Drift⇄PowerSync⇄Postgres
+path on a machine with no Xcode and no platform runner.
+
+Two consequences worth remembering:
+- **Homebrew SQLite is not needed** and is not used. The loaded library is the
+  one the `sqlite3` package's hook provides (3.53.3), not `/usr/lib` and not
+  `/opt/homebrew`.
+- **This does not substitute for a Windows build.** The Flutter app links
+  `sqlite3_flutter_libs` / `powersync_flutter_libs` as platform plugins, a
+  completely different mechanism from build hooks. See docs/STATUS.md §2a.

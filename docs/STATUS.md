@@ -296,19 +296,92 @@ Stated plainly, with no rounding:
   `windows/` directory. There is no `android/`, `ios/`, `linux/`, or `macos/` either.
   `flutter create . --platforms=windows,android` — step 2 of `docs/SETUP.md` — has not been
   run. `flutter build windows` has therefore never been attempted, let alone succeeded.
-- **The Drift↔PowerSync runtime handshake is unproven.** `SqliteAsyncDriftConnection(powerSync)`
-  has never been constructed against a real `PowerSyncDatabase` on any device. Every passing
-  DB test runs against plain SQLite through the Drift executor, not through PowerSync's
-  managed views. The one test that would prove it —
-  `integration_test/sync_smoke_test.dart` — self-skips when creds are absent and has never
-  executed.
 - **The only evidence the app "runs" is:** (a) `flutter test` widget renders under the headless
-  test binding on macOS, and (b) a Chrome preview driven by `lib/main_dev.dart` +
-  `lib/dev/web_database.dart` — **both of which are gitignored and not in the repo** (see §4).
-  The web preview uses plain SQLite WASM, **not** PowerSync, and Chrome is not the target.
+  test binding on macOS, (b) a Chrome preview driven by `lib/main_dev.dart` +
+  `lib/dev/web_database.dart` — **both of which are gitignored and not in the repo** (see §4) —
+  and (c) the pure-Dart PowerSync round-trip below. None of the three is a Flutter app on the
+  target platform.
 
 So: a shopkeeper's Windows laptop has never run one line of this code. Treat every screenshot,
 every layout judgement, and every "it works" as *unverified on target* until §3 gate 1 closes.
+
+### 2a. Drift↔PowerSync handshake: **PROVEN (2026-07-31), outside Flutter**
+
+This was previously listed as unproven. It is now proven — but only in a way that must be
+stated precisely, because it does **not** close the Windows gate.
+
+`test_native/sync_round_trip_test.dart` runs under **`dart test`** with no Flutter binding, no
+platform runner and no Xcode. It was run against the local self-hosted stack
+(`tools/local-backend`). Verbatim output:
+
+```
+$ dart test test_native/sync_round_trip_test.dart --reporter expanded
+Running build hooks...
+00:00 +0: Drift ⇄ PowerSync ⇄ Postgres (setUpAll)
+[PowerSync] INFO: Starting Rust sync iteration
+[PowerSync] FINE: Credentials: PowerSyncCredentials<endpoint: http://localhost:8080 …>
+[PowerSync] FINE: Validated and applied checkpoint
+00:01 +0: … the PowerSync core extension is loaded into SQLite
+  powersync core extension: 0.4.13/670c312e
+00:01 +1: … UP: a Drift write reaches Postgres through the CRUD queue
+  up → postgres: roundtrip-up-b950dfad-4d39-4b83-ac59-45b37ad8e84f
+00:01 +2: … DOWN: a Postgres write is replicated back into Drift
+[PowerSync] INFO: Could not apply checkpoint due to local data. Will retry at completed upload…
+[PowerSync] FINE: Validated and applied checkpoint
+00:02 +2: … postgres → down: roundtrip-down-732520e5-69f7-44d2-827a-f1c60f544366
+00:02 +3: … the append-only guard still fires on the PowerSync connection
+00:02 +4: All tests passed!
+```
+
+Confirmed independently in Postgres:
+
+```
+$ docker exec -i kk-local-postgres-1 psql -U postgres -d postgres \
+    -c "select id, name from customers where name like 'roundtrip-%';"
+ 732520e5-69f7-44d2-827a-f1c60f544366 | roundtrip-down-732520e5-…
+ b950dfad-4d39-4b83-ac59-45b37ad8e84f | roundtrip-up-b950dfad-…
+```
+
+**What this proves**
+
+- The compiled PowerSync SDK opens a real database and loads its **Rust core extension**
+  (`powersync_rs_version()` → `0.4.13/670c312e`) into SQLite **3.53.3**.
+- `SqliteAsyncDriftConnection(powerSync).interceptWith(AppendOnlyGuard())` — the exact
+  construction `PowerSyncService` uses — works against a real `PowerSyncDatabase`. The
+  "PowerSync owns the connection, Drift borrows it" claim in the CLAUDE.md architecture map is
+  no longer a claim.
+- The app's real `powersync_schema.dart` (14 tables) is accepted by the SDK.
+- **UP:** a write made through Drift into PowerSync's managed views is queued in `ps_crud`,
+  drained by the app's own `uploadCrudBatch`, and lands in Postgres.
+- **DOWN:** a row inserted directly in Postgres is replicated and delivered over the
+  authenticated `/sync/stream`, scoped to this user's store bucket, and reads back through
+  Drift.
+- The append-only guard fires on the **real PowerSync executor**, not just on plain SQLite —
+  so ledger immutability (CLAUDE.md §4) holds on the production connection type.
+
+**What this does NOT prove — and why gate 1 stays open**
+
+- **Plugin linking is a different mechanism entirely.** Under `dart test` the native libraries
+  come from the `sqlite3` and `powersync` packages' own **Dart build hooks** (native assets):
+  `sqlite3` 3.5.0 bundles SQLite itself, and `powersync` 2.3.1 downloads the core extension and
+  registers it as a `CodeAsset`. A real Flutter app does **not** use that path — it links
+  `sqlite3_flutter_libs` / `powersync_flutter_libs` as platform plugins through the Windows
+  CMake build. **That linking is still completely unverified**, and it is exactly where a
+  Windows build is most likely to break.
+- **No Flutter engine, no window, no widgets.** Nothing about UI, DPI, fonts, layout, or the
+  design system is touched.
+- **The app's startup path is not exercised.** `main.dart`, `path_provider`,
+  `Supabase.initialize`, `PowerSyncService`, and the sign-in gate are all untouched.
+- **`SupabaseConnector` itself is not under test.** It needs `supabase_flutter`, which cannot
+  load outside Flutter. To keep the proof honest rather than parallel, the CRUD drain loop was
+  extracted into `lib/data/sync/crud_uploader.dart` (Flutter-free), so the test drives the
+  **same `uploadCrudBatch` production uses**; only the transport differs (raw HTTP against
+  GoTrue + PostgREST instead of the Supabase client). The Supabase transport wrapper — roughly
+  30 lines — remains unexecuted.
+- **macOS ARM only.** Windows native assets have not been built.
+
+Net effect on the risk register: the "does the sync architecture actually work?" question is
+answered yes. The "does it build and link on Windows?" question is untouched.
 
 ---
 
@@ -317,7 +390,7 @@ every layout judgement, and every "it works" as *unverified on target* until §3
 | # | Gate | Status | Notes |
 |---|---|---|---|
 | 1 | **Windows compile-and-boot** | **OPEN — never attempted** | No `windows/` dir. Needs `flutter create . --platforms=windows,android`. First real risk of native-toolchain and `sqlite3_flutter_libs` surprises. Blocks gates 2, 8, 9. |
-| 2 | **PowerSync client-SDK round-trip** | **OPEN — backend proven, client unproven** | `docs/DECISIONS.md` records the backend path verified end-to-end against the self-hosted stack (auth + RLS 201/403, replication, store-scoped `/sync/stream` delivery). The **compiled Flutter client** leg has never run. This is the single highest-consequence unknown. |
+| 2 | **PowerSync client-SDK round-trip** | **CLOSED for the SDK (2026-07-31), OPEN for Flutter linking** | `test_native/sync_round_trip_test.dart` proves the compiled SDK, the Drift↔PowerSync handshake and both sync directions under `dart test` — see §2a for the output and the precise limits. What remains is `sqlite3_flutter_libs` / `powersync_flutter_libs` **plugin linking in a Flutter build**, which is part of gate 1. |
 | 3 | **App never calls `connect()`** | **OPEN — new finding** | `main.dart` calls `initialize()` only. `connect()` has exactly one caller in the repo: the integration test. Even on a working Windows build, the app will not sync. |
 | 4 | **No sign-in UI** | **OPEN — new finding** | `AuthService` is used only by the integration test. Without a Supabase session the connector yields null credentials and sync stays idle by design. No screen exists to produce one. |
 | 5 | **Noto font bundling** | **CLOSED** | All 8 TTFs are present *and* `git ls-files`-tracked (~3.5 MB), declared in `pubspec.yaml`, and exercised by 4 Hindi render tests. `assets/fonts/README.md` still says the binaries are missing — **stale, should be updated.** |
