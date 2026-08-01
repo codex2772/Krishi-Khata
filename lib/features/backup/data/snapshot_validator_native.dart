@@ -13,10 +13,11 @@ import '../domain/restore.dart';
 
 bool canRestoreOnThisPlatform() => true;
 
-/// Tables a Krishi Khata snapshot must contain to be worth restoring. The two
-/// append-only ledgers are the irreplaceable ones (CLAUDE.md §4); the rest are
-/// here so an unrelated SQLite file cannot pass as a shop's data.
-const _requiredTables = {
+/// Tables that identify the file as a Krishi Khata backup at all. These have
+/// existed since Phase 0, so their absence means the file is something else
+/// entirely. The three append-only ledgers are the irreplaceable data
+/// (CLAUDE.md §4).
+const _identifyingTables = {
   'stores',
   'customers',
   'products',
@@ -26,6 +27,16 @@ const _requiredTables = {
   'sales',
   'payments',
   'settings',
+};
+
+/// Tables added after Phase 0 (migrations 0002-0004). A backup missing these is
+/// a genuine backup from an OLDER app version; restoring it would leave the app
+/// with tables it queries but does not have. Refused, with a message that says
+/// so rather than "not a Krishi Khata backup" (docs/DECISIONS.md §22).
+const _tablesAddedSinceV1 = {
+  'supplier_ledger_entries',
+  'supplier_payments',
+  'customer_followups',
 };
 
 /// Open [path] read-only, prove it is a sound SQLite database, and prove it
@@ -69,11 +80,21 @@ Future<SnapshotValidation> validateSnapshot(String path) async {
         .select("SELECT name FROM sqlite_master WHERE type IN ('table','view')")
         .map((r) => '${r['name']}')
         .toSet();
-    final missing = _requiredTables.difference(names);
-    if (missing.isNotEmpty) {
+    final unidentified = _identifyingTables.difference(names);
+    if (unidentified.isNotEmpty) {
       return SnapshotValidation(
         SnapshotVerdict.wrongSchema,
-        detail: 'Not a Krishi Khata backup (missing: ${missing.join(', ')}).',
+        detail:
+            'Not a Krishi Khata backup (missing: ${unidentified.join(', ')}).',
+      );
+    }
+
+    final outdated = _tablesAddedSinceV1.difference(names);
+    if (outdated.isNotEmpty) {
+      return SnapshotValidation(
+        SnapshotVerdict.outdatedSchema,
+        detail: 'This backup was made by an older version of the app '
+            '(it has no ${outdated.join(', ')}).',
       );
     }
 

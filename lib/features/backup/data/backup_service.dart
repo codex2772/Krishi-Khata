@@ -39,10 +39,10 @@ class BackupResult {
 ///     single-file copy taken while the app is running. A plain file copy of a
 ///     live SQLite database can catch a half-written WAL and restore to a
 ///     corrupt state; `VACUUM INTO` cannot.
-///   * **CSV of both append-only ledgers** — because a backup you can only read
-///     with the app that wrote it is a weak backup. `ledger_entries` and
-///     `stock_movements` are the irreplaceable data (CLAUDE.md §4); everything
-///     else is derivable or re-enterable.
+///   * **CSV of ALL THREE append-only ledgers** — because a backup you can only
+///     read with the app that wrote it is a weak backup. `ledger_entries`,
+///     `supplier_ledger_entries` and `stock_movements` are the irreplaceable
+///     data (CLAUDE.md §4); everything else is derivable or re-enterable.
 class BackupService {
   BackupService(
     this._db, {
@@ -102,6 +102,12 @@ class BackupService {
       File(ledgerPath).writeAsStringSync(await exportLedgerEntriesCsv());
       written.add(ledgerPath);
 
+      final supplierPath =
+          ExportFolder.join(dir, 'supplier-ledger-entries-$stamp.csv');
+      File(supplierPath)
+          .writeAsStringSync(await exportSupplierLedgerEntriesCsv());
+      written.add(supplierPath);
+
       final stockPath = ExportFolder.join(dir, 'stock-movements-$stamp.csv');
       File(stockPath).writeAsStringSync(await exportStockMovementsCsv());
       written.add(stockPath);
@@ -150,11 +156,49 @@ class BackupService {
     ]);
   }
 
+  /// `supplier_ledger_entries` verbatim — the payables backbone (the third
+  /// append-only ledger, added by migration 0002).
+  Future<String> exportSupplierLedgerEntriesCsv() async {
+    final rows = await _db.customSelect(
+      'SELECT id, supplier_id, entry_date, type, amount_paise, source_type, '
+      'source_id, note, created_at FROM supplier_ledger_entries '
+      'WHERE store_id = ? ORDER BY entry_date, created_at',
+      variables: [Variable<String>(storeId)],
+      readsFrom: {_db.supplierLedgerEntries},
+    ).get();
+
+    return Csv.encode([
+      const [
+        'id',
+        'supplier_id',
+        'entry_date',
+        'type',
+        'amount_paise',
+        'source_type',
+        'source_id',
+        'note',
+        'created_at',
+      ],
+      for (final r in rows)
+        [
+          r.read<String>('id'),
+          r.read<String>('supplier_id'),
+          r.read<String>('entry_date'),
+          r.read<String>('type'),
+          '${r.read<int>('amount_paise')}',
+          r.read<String>('source_type'),
+          r.read<String?>('source_id') ?? '',
+          r.read<String?>('note') ?? '',
+          r.read<String>('created_at'),
+        ],
+    ]);
+  }
+
   /// `stock_movements` verbatim — the inventory + FCO backbone.
   Future<String> exportStockMovementsCsv() async {
     final rows = await _db.customSelect(
       'SELECT id, product_id, batch_id, movement_date, type, qty_delta_milli, '
-      'source_type, source_id, note, created_at FROM stock_movements '
+      'source_type, source_id, note, reason, created_at FROM stock_movements '
       'WHERE store_id = ? ORDER BY movement_date, created_at',
       variables: [Variable<String>(storeId)],
       readsFrom: {_db.stockMovements},
@@ -171,6 +215,7 @@ class BackupService {
         'source_type',
         'source_id',
         'note',
+        'reason',
         'created_at',
       ],
       for (final r in rows)
@@ -184,6 +229,7 @@ class BackupService {
           r.read<String>('source_type'),
           r.read<String?>('source_id') ?? '',
           r.read<String?>('note') ?? '',
+          r.read<String?>('reason') ?? '',
           r.read<String>('created_at'),
         ],
     ]);

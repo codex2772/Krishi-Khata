@@ -109,13 +109,15 @@ void main() {
       expect(customer.read<String>('name'), 'Ramesh, S/O Suresh');
     });
 
-    test('writes a SQLite snapshot plus CSV of both ledgers', () async {
+    test('writes a SQLite snapshot plus a CSV per append-only ledger',
+        () async {
       await seed();
       final result = await h.backup.backupNow();
 
-      expect(result.files, hasLength(3));
+      // One snapshot + one CSV for each of the THREE append-only ledgers.
+      expect(result.files, hasLength(4));
       expect(result.files.where((f) => f.endsWith('.db')), hasLength(1));
-      expect(result.files.where((f) => f.endsWith('.csv')), hasLength(2));
+      expect(result.files.where((f) => f.endsWith('.csv')), hasLength(3));
       for (final f in result.files) {
         expect(File(f).existsSync(), isTrue, reason: f);
       }
@@ -125,9 +127,12 @@ void main() {
       final s = await seed();
       await h.backup.backupNow();
 
+      // Match the khata ledger specifically: 'supplier-ledger-entries-*.csv'
+      // also contains 'ledger-entries'.
       final csv = File(tmp
               .listSync()
-              .firstWhere((f) => f.path.contains('ledger-entries'))
+              .firstWhere((f) => f.uri.pathSegments.last
+                  .startsWith('ledger-entries-'))
               .path)
           .readAsStringSync();
 

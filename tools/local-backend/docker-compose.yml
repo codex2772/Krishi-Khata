@@ -112,3 +112,8 @@ services:
       - "8080:80"
     volumes:
       - ./powersync:/config:ro
+      # The sync rules are NOT duplicated here: powersync/sync_rules.yaml at the
+      # repo root is canonical and is mounted at its own path (service.yaml
+      # points at it). A second copy silently drifted once already — see
+      # docs/STATUS.md gate 2b.
+      - ../../powersync:/sync-rules:ro

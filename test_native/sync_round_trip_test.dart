@@ -307,6 +307,143 @@ void main() {
       expect(localName, name);
     });
 
+    test('UP: a supplier-ledger row reaches Postgres (new table, new RLS)',
+        () async {
+      if (!_canRun) {
+        markTestSkipped('set SUPABASE_URL/…/TEST_STORE_ID to run');
+        return;
+      }
+      // Exercises migration 0002's table, its INSERT policy, and its sync rule.
+      final id = Ids.newId();
+      final supplierId = Ids.newId(); // uuid column server-side
+      final note = 'roundtrip-payable-$id';
+      final now = DateTime.now().toUtc().toIso8601String();
+
+      await db
+          .into(db.supplierLedgerEntries)
+          .insert(SupplierLedgerEntriesCompanion.insert(
+            id: id,
+            storeId: storeId,
+            supplierId: supplierId,
+            entryDate: now.substring(0, 10),
+            type: 'purchase',
+            amountPaise: 123456,
+            sourceType: 'purchase',
+            createdAt: now,
+            note: Value(note),
+          ));
+
+      await _pollUntil(() async {
+        final had = await uploadCrudBatch(powerSync, gateway);
+        return had ? true : null;
+      });
+
+      final row = await _pollUntil(() async {
+        final rows = await gateway.select(
+            'supplier_ledger_entries', 'id=eq.$id&select=note,amount_paise');
+        return rows.isEmpty ? null : rows.first as Map<String, dynamic>;
+      });
+      print('  supplier ledger up -> postgres: ${row['note']}');
+      expect(row['note'], note);
+      expect(row['amount_paise'], 123456);
+    });
+
+    test('DOWN: a customer_followups row is replicated back into Drift',
+        () async {
+      if (!_canRun) {
+        markTestSkipped('set SUPABASE_URL/…/TEST_STORE_ID to run');
+        return;
+      }
+      // Exercises migration 0003's table and its sync rule in the down
+      // direction - mutable master-style data, unlike the ledgers.
+      final id = Ids.newId();
+      final customerId = Ids.newId(); // uuid column server-side
+      final now = DateTime.now().toUtc().toIso8601String();
+
+      await gateway.upsert('customer_followups', {
+        'id': id,
+        'store_id': storeId,
+        'customer_id': customerId,
+        'promise_date': '2026-08-15',
+        'note': 'said after harvest',
+        'created_at': now,
+        'updated_at': now,
+      });
+
+      final promise = await _pollUntil(() async {
+        final row = await (db.select(db.customerFollowups)
+              ..where((f) => f.id.equals(id)))
+            .getSingleOrNull();
+        return row?.promiseDate;
+      });
+      print('  followup postgres -> down: $promise');
+      expect(promise, '2026-08-15');
+    });
+
+    test(
+        'the server will not mutate an immutable ledger row, and the upload '
+        'queue keeps draining afterwards', () async {
+      if (!_canRun) {
+        markTestSkipped('set SUPABASE_URL/…/TEST_STORE_ID to run');
+        return;
+      }
+      // The client guard stops an UPDATE long before it can be queued, so this
+      // goes straight at the server to prove the second line of defence: the
+      // append-only RLS (no UPDATE policy) on supplier_ledger_entries.
+      final id = Ids.newId();
+      final supplierId = Ids.newId(); // uuid column server-side
+      final now = DateTime.now().toUtc().toIso8601String();
+      await gateway.upsert('supplier_ledger_entries', {
+        'id': id,
+        'store_id': storeId,
+        'supplier_id': supplierId,
+        'entry_date': now.substring(0, 10),
+        'type': 'opening',
+        'amount_paise': 500,
+        'source_type': 'opening',
+        'created_at': now,
+      });
+
+      Object? raised;
+      try {
+        await gateway.update('supplier_ledger_entries', id, {
+          'amount_paise': 999999,
+        });
+      } catch (e) {
+        raised = e;
+      }
+      print('  server response to ledger UPDATE: '
+          '${raised == null ? "accepted-but-no-op" : raised.runtimeType}');
+
+      // Whatever the status code, the outcome that matters is that the row did
+      // not change: immutability is enforced by the database, not by manners.
+      final after = await gateway.select(
+          'supplier_ledger_entries', 'id=eq.$id&select=amount_paise');
+      expect((after.first as Map<String, dynamic>)['amount_paise'], 500,
+          reason: 'an append-only ledger row must be unchanged server-side');
+
+      // And the queue is not jammed: a normal write still gets through.
+      final followId = Ids.newId();
+      await db.into(db.customers).insert(CustomersCompanion.insert(
+            id: followId,
+            storeId: storeId,
+            name: 'after-rejected-update-$followId',
+            createdAt: now,
+            updatedAt: now,
+          ));
+      await _pollUntil(() async {
+        final had = await uploadCrudBatch(powerSync, gateway);
+        return had ? true : null;
+      });
+      final landed = await _pollUntil(() async {
+        final rows =
+            await gateway.select('customers', 'id=eq.$followId&select=id');
+        return rows.isEmpty ? null : true;
+      });
+      expect(landed, isTrue,
+          reason: 'a rejected ledger mutation must not stall later uploads');
+    });
+
     test('the append-only guard still fires on the PowerSync connection',
         () async {
       if (!_canRun) {

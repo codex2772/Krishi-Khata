@@ -201,7 +201,26 @@ void main() {
 
     test('a write-off before the period is an opening balance, not an issue',
         () async {
-      final s = await stocked();
+      // Every date here is explicit: this test asserts behaviour ACROSS a
+      // period boundary, so it must not depend on what today happens to be.
+      final pid = await h.products.create(const ProductDraft(
+        name: 'Urea 45kg',
+        category: ProductCategory.fertilizer,
+        gstRateBp: 0,
+        unit: 'kg',
+        salePricePaise: 60000,
+      ));
+      await h.stock.recordStockIn(purchaseDate: '2026-05-01', lines: [
+        StockInLine(
+          productId: pid,
+          batchNumber: 'B-1',
+          qtyMilli: 100000,
+          purchasePricePaise: 50000,
+        ),
+      ]);
+      final batches = await h.batches.forProduct(pid);
+      final s = (productId: pid, batchId: batches.first.batch.id);
+
       await h.stock.recordWriteOff(
         productId: s.productId,
         batchId: s.batchId,
@@ -215,6 +234,9 @@ void main() {
       final row = july.single;
 
       expect(row.issuesMilli, 0, reason: 'the June write-off is outside July');
+      expect(row.receiptsMilli, 0, reason: 'the May purchase is outside July');
+      expect(row.openingMilli, 60000,
+          reason: '100 kg in (May) less 40 kg written off (June)');
       expect(row.closingMilli, await h.db.productStockMilli(s.productId));
     });
   });

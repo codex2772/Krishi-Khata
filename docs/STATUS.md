@@ -1,293 +1,308 @@
 # Krishi Khata — Status Report
 
-**Date:** 2026-07-31
-**Branch inspected:** `feat/ui-design-system` @ `fc0ef4e` (working tree clean)
-
-> **Superseded in part by `feat/licences-writeoff` (2026-07-31).** Two legal exposures
-> closed: licence tracking (CRUD over the previously-dead `licenses` table, escalating
-> 60/30/7/expired alerts on the dashboard, a billing warning when a pesticide goes out
-> on a lapsed licence) and stock write-off (append-only negative movement, appears in the
-> FCO register as an issue, `closing == derived on-hand` still holds). See
-> `docs/DECISIONS.md` §20-21. Test count 201 → 221.
-> **§2 unchanged: still 0% device-verified on Windows.**
->
-> **Superseded in part by `feat/aging-collections` (2026-07-31).** Khata now shows how
-> OLD a debt is, not just how big: 0-30/31-60/61-90/90+ buckets derived by a pure FIFO
-> allocation (`khata/domain/aging.dart`), a "call these today" collections list with
-> one-tap call/WhatsApp, promise-to-pay follow-up state in its own table, an aging
-> summary report with CSV export, and overdue + past-90 on the dashboard. The allocation
-> rule is documented in `docs/DECISIONS.md` §18 because shopkeepers are shown these
-> numbers and must be able to reason about them. Test count 168 → 201.
-> **§2 unchanged: still 0% device-verified on Windows.**
->
-> **Superseded in part by `feat/supplier-ledger` (2026-07-31).** The payables side now
-> exists: supplier master CRUD, suppliers attached to stock-in, purchases on credit
-> writing a THIRD append-only ledger (`supplier_ledger_entries`), supplier statements,
-> payments out, and "I owe" beside "owed to me" on the dashboard. Parallel table rather
-> than a party dimension on `ledger_entries` — see `docs/DECISIONS.md` §17 for why, and
-> for the silent-contamination bug that choice makes unreachable. Test count 155 → 168.
-> **§2 unchanged: still 0% device-verified on Windows.**
->
-> **Superseded in part by `feat/restore` (2026-07-31).** Backup was previously
-> write-only — a backup with no restore path is unverified by construction. There is now
-> a Restore screen in Settings, snapshot validation, a pre-restore safety copy, and a
-> full round-trip test (seed → back up → destroy → restore → ledgers match exactly).
-> Restore is **offline-only and enforced in code**; see `docs/DECISIONS.md` §15 for the
-> sync failure mode that rule avoids and §16 for why the swap is staged to startup.
-> Test count 142 → 155. **§2 unchanged: still 0% device-verified on Windows.**
->
-> **Superseded in part by `feat/dashboard-reports-backup` (2026-07-31).** That branch
-> builds the missing MVP scope this report scored at 0–5%: the **dashboard** (now home),
-> all four **reports** (day book, outstanding summary, near-expiry, and the FCO stock
-> register — §1.5's "not one line written"), **local backup** (MVP bullet 6), and a real
-> **nav shell** replacing the Inventory app-bar icons. Test count 94 → 141.
-> **§2 is still unchanged: nothing compiled or run on Windows, still 0% device-verified.**
->
-> **Superseded in part by `feat/wire-up-gaps` (2026-07-31).** That branch closes the
-> "looks finished but isn't wired" gaps this report identified: the app now calls
-> `connect()` after a real sign-in (gates 3 + 4), a sign-in screen exists, WhatsApp
-> share/reminder launch the deep-link for real (gate 8), print has a real Windows
-> transport (gate 7 — **written but never executed on hardware**), and a Settings
-> screen hosts the language toggle (gate 6). Test count 73 → 94.
-> **§2 is unchanged: still nothing compiled or run on Windows, still 0% device-verified.**
-> Everything below describes the state *before* that branch.
-**Evidence base:** repo file tree, `docs/PLAN.md`, `docs/DECISIONS.md`, `docs/SETUP.md`,
-`CLAUDE.md`, `git log --all`, and a live run of `flutter analyze` + `flutter test` on this
-machine (2026-07-31).
+**Date:** 2026-08-01
+**Branch inspected:** `fix/schema-upgrade-and-server-sync` (working tree clean)
+**Evidence base:** the repo itself — `docs/PLAN.md`, `docs/DECISIONS.md`, `CLAUDE.md`, the
+file tree, `git log --all`, and live runs of `flutter analyze`, `flutter test` and the
+pure-Dart sync round-trip against the local backend, all on this machine today. Nothing
+here is reconstructed from memory.
 
 **Toolchain results (actually run today):**
 
 | Command | Result |
 |---|---|
-| `flutter analyze` | **No issues found!** (9.3s) |
-| `flutter test` | **73/73 passed** (25s) |
-| `flutter build windows` | **never run** — no `windows/` directory exists |
-| `flutter test integration_test/sync_smoke_test.dart` | **never run** — skips without creds |
+| `flutter analyze` | **No issues found!** (11.9s) |
+| `flutter test` | **229/229 passed** |
+| `dart test test_native/sync_round_trip_test.dart` (no creds) | **4 skipped, 0 failed** |
+| `dart test test_native/` (live local backend) | **8/8 passed** — now covers the new tables |
+| `flutter build web --release -t lib/main_dev.dart` | passed (dev preview only) |
+| `flutter build windows` | **never run — no `windows/` directory exists** |
 
-> Note: `flutter test` counts include widget tests running under the headless Flutter test
-> binding on macOS. That is not the target platform and not a device run. See §2.
-
----
-
-## 1. Module-by-module (PLAN.md §3 MVP scope)
-
-### 1.1 Products + batches + stock-in — **75%**
-
-**What exists**
-- Data: `lib/features/inventory/data/product_repository.dart` (137L),
-  `stock_service.dart` (258L — writes `purchases`, `purchase_items`, `product_batches`,
-  `stock_movements` in one transaction).
-- UI: `inventory_screen.dart` (255L, derived-stock list + search + barcode keyboard-wedge),
-  `product_form_screen.dart` (381L), `stock_in_screen.dart` (321L, staged multi-line entry
-  with near-expiry badges), `opening_stock_screen.dart` (155L).
-- Schema: `products`, `product_batches`, `suppliers`, `licenses`, `purchases`,
-  `purchase_items` present in **all three** sources of truth (Drift tables, PowerSync
-  `schema`, `supabase/migrations/0001_init.sql`).
-
-**Test coverage — 7 tests**
-- `inventory_test.dart` (4): derived stock across `purchase_in` + `adjustment`; whole-pack
-  AND loose-kg reconciliation with no drift; append-only guard rejects UPDATE/DELETE on
-  `stock_movements`; asserts **no mutable stock/qty column exists** on masters.
-- `inventory_screen_test.dart` (3): renders derived stock + filters by search; barcode-wedge
-  submit opens the matching product; stock-in flow updates derived stock on the list.
-
-**Missing for MVP-done**
-- **No supplier master UI** — the `suppliers` table exists but no screen writes it; stock-in
-  does not attach a supplier.
-- **No licence UI** — `licenses` table exists, zero feature code touches it (PLAN §3 says
-  "capture license fields"; the fields are not capturable).
-- **Reorder level is stored but never surfaced** — `fieldReorderLevel` exists in the ARB and
-  the column exists; nothing computes or shows a low-stock state.
-- **Near-expiry is a badge on the stock-in staging list only** (`stock_in_screen.dart:311`,
-  ≤120 days) — not shown on Inventory, not a list, not a report.
+Source: ~16,700 lines of Dart in `lib/` (excluding generated), **237 declared tests**
+(229 under `flutter test` + 8 native), 403 ARB message keys in both `en` and `hi`.
 
 ---
 
-### 1.2 Billing — composition BoS + subsidised PoS capture — **70%**
+## 1. Module-by-module
 
-**What exists**
-- Domain: `bill_math.dart`, `billing.dart` — paise-integer totals, bp GST, round-off.
-- Data: `billing_service.dart` (341L), `batch_repository.dart`, `customer_repository.dart`.
-- Output: `bill_of_supply.dart` (renderer), `escpos.dart` (ESC/POS byte encoder),
-  `whatsapp_share.dart` (wa.me deep-link builder).
-- UI: `billing_screen.dart` (737L — keyboard-driven entry), `bill_of_supply_view.dart`
-  (266L), `subsidized_capture_screen.dart` (267L).
-- Offline-safe invoice numbers: `lib/core/ids/invoice_number_service.dart`.
+### 1.1 Products + batches + stock-in — **80%**
 
-**Test coverage — 21 tests**
-- `billing_service_test.dart` (9): cash sale writes stock-out + **no** ledger entry, GST zero;
-  credit sale writes a signed debit equal to payable; split sale debits only the remainder;
-  subsidised PoS capture writes stock + ledger **without** a BoS; cash PoS stores
-  `pos_txn_id` with no khata debit; append-only guard still rejects UPDATE/DELETE after a
-  sale; invoice numbers unique + follow `<prefix>-<device>-<seq>`; **PoS captures do not
-  consume BoS numbers and the series stays gap-free**; credit/split without a customer is
-  rejected.
-- `bill_math_test.dart` (4): composition charges no GST; whole-rupee round-off invariant;
-  multi-line exactness; regular-scheme branch adds GST on top.
-- `bill_of_supply_render_test.dart` (5): composition doc contains **no** GST/CGST/SGST token
-  anywhere; ESC/POS bytes likewise GST-free; balance shows only when partly on credit;
-  WhatsApp share is a pre-filled `wa.me` link; regular scheme renders a Tax Invoice title.
-- `billing_screen_test.dart` (2), `subsidized_capture_test.dart` (1): widget-level scan → cash
-  sale, credit sale → signed debit, PoS capture → stock-out + `pos_txn_id`.
+**Exists:** `product_repository.dart`, `stock_service.dart` (writes `purchases`,
+`purchase_items`, `product_batches`, `stock_movements` in one transaction, now with
+supplier + credit terms); `inventory_screen.dart` (derived stock, search, barcode
+wedge), `product_form_screen.dart`, `stock_in_screen.dart` (supplier picker, invoice
+no., cash/credit toggle, near-expiry badges), `opening_stock_screen.dart`,
+`write_off_screen.dart`.
 
-**Missing for MVP-done**
-- **Printing does not print.** `bill_of_supply_view.dart:58-63` encodes the ESC/POS bytes and
-  then shows a **snackbar with the byte count**. There is no USB/serial/Windows-print
-  transport, and no printing package in `pubspec.yaml`. PLAN §1 lists "print template" as
-  the only MVP work — the template exists, the transport does not.
-- **WhatsApp share does not open WhatsApp.** `_share()` shows a dialog containing the URL
-  plus a copy-to-clipboard button (`bill_of_supply_view.dart:142-176`). There is no
-  `url_launcher` dependency. This is copy-paste, not the "tap to send" in PLAN §1.
-- Regular/tax-invoice (CGST/SGST) scheme is a **code path with 1 test and no UI** to select
-  it; `gst_scheme` is config-only with no Settings screen to change it.
+**Tests — 7** (`inventory_test` 4, `inventory_screen_test` 3): derived stock across
+`purchase_in` + `adjustment`; whole-pack **and** loose-kg reconciliation with no drift;
+guard rejects UPDATE/DELETE on `stock_movements`; asserts **no mutable stock column
+exists**; screen renders derived stock, filters by search, barcode-wedge opens the
+product, stock-in updates the list.
+
+**Missing:** no supplier *master* editing from stock-in (picker only); no CSV product
+import (Phase 2 by plan); reorder level and near-expiry surface on the dashboard and
+reports but not on the Inventory list itself.
 
 ---
 
-### 1.3 Khata — ledger / statements / payments / reminders — **80%**
+### 1.2 Billing — composition BoS + subsidised PoS — **80%**
 
-**What exists**
-- Data: `khata_repository.dart`, `ledger_repository.dart` (182L), `payment_service.dart`.
-- UI: `khata_list_screen.dart` (233L), `customer_statement_screen.dart` (379L),
-  `record_payment_screen.dart` (222L), `opening_balance_screen.dart` (189L, bulk),
-  `customer_form_screen.dart` (124L).
-- Derived balances in `lib/data/local/queries/balances.dart`.
+**Exists:** `bill_math.dart`, `billing_service.dart`, `bill_of_supply.dart` renderer,
+`escpos.dart` encoder, `whatsapp_share.dart`, `billing_screen.dart` (keyboard-driven),
+`bill_of_supply_view.dart`, `subsidized_capture_screen.dart`, offline-safe invoice
+numbers, a real Win32 print transport behind a conditional export, real `url_launcher`
+share, and a pesticide-licence warning on save.
 
-**Test coverage — 10 tests**
-- `khata_service_test.dart` (7): outstanding + running balance derived across
-  opening/debit/credit; **asserts no stored balance column exists on `customers`**; a payment
-  writes a signed credit and reduces outstanding exactly; a billing credit sale appears in the
-  statement; append-only guard rejects UPDATE/DELETE on `ledger_entries`; **a reversing entry
-  corrects a mistaken charge without mutating history**; bulk opening balances create
-  customers + opening entries atomically.
-- `customer_statement_test.dart` (2): running balance renders and recording a payment updates
-  it; reversing a charge from the statement corrects it via a new entry.
-- `khata_list_test.dart` (1): customers sorted by outstanding (highest first) with a total.
+**Tests — 21** (`billing_service` 9, `bill_math` 4, `bill_of_supply_render` 5,
+`billing_screen` 2, `subsidized_capture` 1): cash sale writes stock-out and **no** ledger
+entry; credit sale writes a signed debit equal to payable; split debits only the
+remainder; PoS capture writes stock + ledger with **no** Bill of Supply and does **not**
+consume a BoS invoice number (series stays gap-free); composition renders **no**
+GST/CGST/SGST token anywhere including the ESC/POS bytes; round-off invariant holds.
 
-This is the most complete and best-tested module, and it honours CLAUDE.md §4/§5/§6 in ways
-the tests actively police.
-
-**Missing for MVP-done**
-- **Reminder is not one-tap.** `customer_statement_screen.dart:125,151` builds the `wa.me`
-  URI and copies the message to the clipboard — same limitation as billing. PLAN §3 calls
-  "one-tap WhatsApp reminder" part of the crown jewel.
-- `reminder_template` config key is declared in `config_keys.dart:23` — no Settings UI to edit it.
+**Missing:** the **print transport has never executed** (gate 7); the regular/tax-invoice
+scheme is a code path with 1 test and no production use; no returns/credit notes
+(deferred by plan).
 
 ---
 
-### 1.4 Dashboard — **0%**
+### 1.3 Khata — ledger / statements / payments / reminders — **85%**
 
-**What exists:** the string `navDashboard` in `app_en.arb`/`app_hi.arb` and its generated
-getters. **That is all.** There is no `lib/features/dashboard/` directory, no screen, no route,
-no query.
+**Exists:** `khata_repository`, `ledger_repository`, `payment_service`;
+`khata_list_screen`, `customer_statement_screen`, `record_payment_screen`,
+`opening_balance_screen`, `customer_form_screen`. WhatsApp reminder launches for real.
 
-**Missing:** everything — today's sales cash vs credit, total udhaar outstanding, low-stock
-alerts, near-expiry alerts. The underlying ledgers make each of these a `SUM`, so the cost is
-UI plus 4 queries, but none of it is written.
+**Tests — 10** (`khata_service` 7, `customer_statement` 2, `khata_list` 1): outstanding
+and running balance derived across opening/debit/credit; **asserts no balance column
+exists on `customers`**; a payment writes a signed credit and reduces outstanding exactly;
+a reversing entry corrects without mutating history; bulk opening balances are atomic;
+list sorted by outstanding with a total.
 
----
-
-### 1.5 Reports — day book, outstanding, near-expiry, FCO stock register — **5%**
-
-**What exists:** the string `navReports` in the ARBs. No `lib/features/reports/`, no export
-code, no CSV/PDF writer. The only report-shaped surface anywhere is the outstanding **total**
-on the khata list.
-
-**Missing:** all four reports and any export path. The FCO stock register is the single
-strongest differentiator named in PLAN §3 ("a genuine reason to pick this over Khatabook") and
-**not one line of it is written**, despite `stock_movements` already holding every receipt and
-issue it needs.
+**Missing:** nothing material for MVP. The statement has no date filter and no
+print/export.
 
 ---
 
-### 1.6 Offline-first + sync + auto-backup — **40%**
+### 1.4 Dashboard — **85%**
 
-**What exists**
-- `lib/data/sync/powersync_schema.dart` (206L) — 14 tables.
-- `lib/data/sync/connector.dart` (72L) — Supabase backend connector.
-- `lib/data/sync/powersync_service.dart` (61L) — `initialize()` / `connect()` /
-  `disconnect()` / `disconnectAndClear()`; Drift wraps the PowerSync connection via
-  `SqliteAsyncDriftConnection(...).interceptWith(AppendOnlyGuard())`.
-- `supabase/migrations/0001_init.sql` — 15 tables, RLS on `store_id` via `store_users`;
-  ledgers have INSERT+SELECT policies only.
-- `powersync/sync_rules.yaml`, plus a full self-hosted harness in `tools/local-backend/`
-  (docker-compose, GoTrue + PostgREST + gateway + PowerSync + Mongo).
-- Offline-first genuinely works **without** a backend: `main.dart:40-43` falls back to plain
-  local SQLite when `Env.isConfigured` is false, and every module runs on local Drift.
+**Exists:** `dashboard_screen.dart` — today's cash vs khata split, collections, derived
+udhaar total, "I owe" (payables), overdue + customers-past-90, low stock, near expiry,
+last-backup line with a manual backup button, and a full-width **licence alert card above
+the takings**.
 
-**Test coverage — 6 tests + 1 that never runs**
-- `append_only_guard_test.dart` (5): the statement classifier blocks UPDATE/DELETE on the two
-  ledgers, allows INSERT/SELECT, allows UPDATE/DELETE elsewhere, and does not fire on
-  lookalike table names.
-- `append_only_guard_db_test.dart` (1): the guard rejects UPDATE/DELETE **at the executor**,
-  at runtime — not just as a string check.
-- `integration_test/sync_smoke_test.dart` (1): up + down round-trip. **Calls
-  `markTestSkipped` and returns whenever creds are absent — it has never executed.**
+**Tests — 7** (`dashboard_screen_test`): today's split and udhaar total render; low stock
+uses the reorder level and excludes healthy products; near-expiry batches with stock
+appear with day counts; the empty state says so plainly; never-backed-up state; last
+backup renders once recorded; a backup with no folder reports it rather than pretending.
 
-**Missing for MVP-done — and this is the biggest gap in the report**
-- **The shipping app never starts syncing.** `main.dart:37-39` calls
-  `PowerSyncService.initialize()` and stops. `connect()` is called from exactly one place in
-  the entire repo: the integration test (`sync_smoke_test.dart:85`). Grep confirms no other
-  caller.
-- **There is no sign-in screen.** `AuthService` (`lib/core/auth/auth_service.dart`) is
-  referenced only by that same integration test. Without a session the connector returns null
-  credentials and sync stays idle by design — so even if `connect()` were called, there is no
-  way for a user to authenticate.
-- **Auto-backup: 0%.** No file in `lib/` mentions backup, export, or restore. PLAN §3 lists
-  "auto-backup" as MVP; the argument has been that managed Postgres provides it, but nothing
-  in the repo implements or verifies it, and it does not exist for a shop running offline-only.
-- The Drift↔PowerSync runtime handshake is **unproven** (see §2/§3).
+**Missing:** the licence alert card and the "I owe" / overdue tiles have **no widget
+test** — covered only at repository level. Never verified at any real DPI.
 
 ---
 
-### 1.7 Hindi / English i18n — **70%**
+### 1.5 Reports — day book / outstanding / aging / near-expiry / FCO — **80%**
 
-**What exists**
-- `lib/l10n/app_en.arb` and `app_hi.arb`, **166 keys each** — full parity, both committed.
-  Generated delegates are gitignored and rebuilt by `gen-l10n`.
-- `MaterialApp` wires `localizationsDelegates` + `supportedLocales` (`app.dart:66-67`).
-- Noto Sans + Noto Sans Devanagari (4 weights each) **committed** to `assets/fonts/` and
-  declared in `pubspec.yaml:61-79`.
+**Exists:** `reports_repository.dart`, `reports_screen.dart` with five reports, date-range
+presets + editable from/to, CSV export via `csv.dart` + `report_exporter.dart`. The FCO
+register's layout is configurable (group-by-batch, opening, expiry, supplier, heading).
+Near-expiry rows carry a write-off action.
 
-**Test coverage — 4 tests** (`hindi_theme_smoke_test.dart`): Inventory, Khata list, Customer
-statement + Record payment, and Billing each render under `hi` **without clipping/overflow**.
-These are real renders of Devanagari through the bundled font.
+**Tests — 24** (`reports_test` 18, `reports_screen_test` 6): day-book cash/credit split
+with collections counted separately; credit total equals the ledger's debits; inclusive
+range boundaries; outstanding sorted and derived; near-expiry only for batches with
+stock; low stock ignores products with no reorder level; **FCO receipts/issues/closing
+reconcile to derived stock**; opening carries pre-period movements; post-period movements
+excluded; batch vs product grouping; CSV writes and quotes correctly; the screen switches
+reports, honours the configured register format, and shows an empty state.
 
-**Missing for MVP-done**
-- **No language toggle.** PLAN §3 item 6 names a "Hindi/English toggle" explicitly. `app.dart`
-  sets **no `locale:`** — the only locale reference in all of `lib/` is `supportedLocales`.
-  The app follows the OS locale and cannot be switched in-app. On a Windows laptop set to
-  English, a Hindi-preferring shopkeeper cannot reach Hindi at all.
-- The `language` config key (`config_keys.dart:20`) is declared and **never read**.
-- **No Settings screen** to host the toggle (or `gst_scheme`, invoice prefix, or reminder
-  template).
-- **1 hardcoded UI string** — `const Text('packs')` at `stock_in_screen.dart:191`, a direct
-  CLAUDE.md §9 violation. (The other 4 raw `Text('...')` hits are interpolations of localised
-  values or dev-only code.)
+**Missing:** **the aging report has no test of its own** — the aging *maths* is heavily
+tested (§1.10) but the report view and its CSV shape are not. The export button is only
+asserted to exist, not to write (widget-test-zone limitation).
 
 ---
 
-### 1.8 UI / design system — **75%**
+### 1.6 Offline-first + sync — **80%**
 
-**What exists** (all on the unmerged `feat/ui-design-system` branch)
-- `lib/ui/theme/`: `app_theme.dart` (289L, light + dark), `app_colors.dart`,
-  `app_typography.dart`, `app_dimens.dart`, `khata_colors.dart` (162L — a `ThemeExtension`
-  carrying semantic khata/near-expiry/overdue colours with `lerp` + `copyWith`).
-- `lib/ui/widgets/`: `amount_text.dart`, `grid.dart`, `key_hint.dart`, `status_pill.dart`.
-- Applied across all 10 existing screens (see the branch diffstat in §4).
+**Exists:** `powersync_schema.dart` (19 tables), `connector.dart` + `crud_uploader.dart`
+(Flutter-free drain loop behind a `RestGateway` seam), `powersync_service.dart`,
+`session_controller.dart` (sync starts only after sign-in), `sign_in_screen.dart` with a
+"Continue offline" escape, four Postgres migrations, `powersync/sync_rules.yaml`, and the
+self-hosted stack in `tools/local-backend/`.
 
-**Test coverage — 4 tests**, shared with i18n above: the Hindi smoke tests are also the theme
-tests (they assert no overflow under the real theme + real font).
+**Tests — 22**: `session_controller` 7 (`connect()` fires on auth success, **not** on
+failure; sign-out disconnects first; local-only never gates), `sign_in_screen` 4,
+`append_only_guard` 5 + 1 (the guard fires **at the executor**, not just as a string
+check), plus **8 native tests**: the compiled PowerSync SDK, the Drift↔PowerSync handshake, both
+sync directions for `customers`, an **up** round trip through `supplier_ledger_entries`,
+a **down** round trip through `customer_followups`, a server-side ledger UPDATE proving
+the row is unchanged and the queue keeps draining, and PowerSync's own schema evolution.
 
-**Missing for MVP-done**
-- **No navigation shell.** `home:` is `InventoryScreen` (`app.dart:73`), and navigation is 5
-  `IconButton`s in the Inventory app bar (`inventory_screen.dart:68-92`). The ARB already has
-  `navDashboard` / `navReports`, implying a nav shell that does not exist.
-- Dark theme is built but unreachable — `themeMode: ThemeMode.light` is hardcoded
-  (`app.dart:72`).
-- Dashboard and Reports don't exist, so the system is unproven on the two most
-  data-dense screens.
-- **Never seen at Windows DPI on a real laptop** — every visual judgement so far comes from
-  the macOS test binding and a Chrome preview.
+**Missing / unproven:**
+- Server schema is now applied and the new tables sync in both directions (gate 2b
+  closed 2026-08-01) — but only against the **local self-hosted stack**, never a real
+  Supabase project.
+- `SupabaseConnector` itself (the ~30-line Supabase transport wrapper) is still
+  unexecuted; the test drives the same `uploadCrudBatch` through raw HTTP.
+- Flutter plugin linking for `sqlite3_flutter_libs` / `powersync_flutter_libs` unproven.
+
+---
+
+### 1.7 Backup — **85%**
+
+**Exists:** `backup_service.dart` — `VACUUM INTO` snapshot + CSV of ledgers, on app close
+(`AppLifecycleListener`) and on demand, last-backup time on the dashboard, folder
+configurable in Settings, unique stamps so two backups in the same second both succeed.
+
+**Tests — 11** (`backup_test`): the snapshot reopens and holds both ledgers with the khata
+balance matching exactly; three files per run; the ledger CSV is readable without the app;
+a second backup does not overwrite the first (same-second case); the time is recorded; the
+folder is created; `noFolder` is reported rather than failing silently; works with no
+cloud and no sign-in.
+
+**Fixed 2026-08-01:** the CSV half now covers **all three** append-only ledgers — a
+`supplier-ledger-entries-*.csv` is written alongside the other two, and the
+`stock_movements` CSV exports the new `reason` column. `docs/DECISIONS.md` §12's
+"readable without the app" guarantee holds again for payables and write-off reasons.
+Asserted by `schema_upgrade_test` ("writes a supplier-ledger CSV alongside the other
+two") and by the updated `backup_test` (four files per run, one CSV per ledger).
+
+**Missing:** the backup still has no restore-side verification that a snapshot's CSVs
+match its `.db` — the CSVs are a human-readable convenience, not a checked artefact.
+
+---
+
+### 1.8 Restore — **85%** *(new)*
+
+**Exists:** `restore_service.dart` (validate → safety-backup → stage → swap at startup),
+`snapshot_validator` behind a conditional export (native uses `package:sqlite3`; web
+stub), `restore_screen.dart` in Settings, applied in `main()` before the DB opens.
+
+**Tests — 13** (`restore_test`): full round trip — seed, back up, mutate, restore, and
+**outstanding, stock and both ledger row counts match the pre-backup state exactly**;
+soft-deleted rows come back; a restored DB still refuses ledger mutation; truncated
+snapshot rejected; non-SQLite file rejected; wrong-schema file rejected; a staged file
+corrupted after staging is discarded with the live DB untouched; restore refused while
+sync is connected; the pre-restore safety copy is written **and opens with the correct
+pre-restore data**; snapshots listed newest-first with size.
+
+**Missing:** the Restore *screen* has no widget test (service-level only). The
+forward-compatibility hole is **fixed** (gate 12): an older-version snapshot is now
+rejected as `outdatedSchema` with a plain-language message instead of validating and
+leaving the app with missing tables.
+
+---
+
+### 1.9 Supplier ledger (payables) — **80%** *(new)*
+
+**Exists:** `supplier_repository.dart`, `supplier_ledger_repository.dart`,
+`supplier_payment_service.dart`, `supplier_ledger.dart` domain; `supplier_list_screen`,
+`supplier_statement_screen`, `supplier_form_screen`, `record_supplier_payment_screen`;
+`supplier_ledger_entries` + `supplier_payments` tables; stock-in attaches a supplier and
+puts purchases on credit.
+
+**Tests — 13** (`supplier_ledger_test`): CRUD + soft-delete; payable derived across
+purchase debits and payment credits; a part-paid purchase owes only the remainder; a
+**cash purchase writes no ledger row at all**; a credit purchase without a supplier is
+rejected **and the whole transaction rolls back**; list sorted by payable; statement
+running balance ends at the current payable with the invoice number traceable; reversal
+corrects without mutating; guard rejects UPDATE **and** DELETE; opening must be positive
+and a zero adjustment is rejected; **supplier entries do not affect khata outstanding**;
+paying a supplier leaves every khata balance and the khata row count untouched; the two
+ledgers are physically different tables.
+
+**Missing:** no supplier statement export; no payables aging (no equivalent of §1.10);
+server schema unapplied (gate 2b).
+
+---
+
+### 1.10 Aging & collections — **85%** *(new)*
+
+**Exists:** `khata/domain/aging.dart` (pure FIFO allocation + buckets),
+`collections_repository.dart`, `collections_screen.dart` ("call these today" with one-tap
+call/WhatsApp), `followup_editor.dart`, `customer_followups` table, aging report,
+dashboard overdue + past-90 tiles.
+
+**Tests — 33** — the most heavily tested module in the app.
+`aging_test` (17, pure): a payment settles the oldest charge; spill-over across charges;
+a partial payment keeps the remainder at its charge's age; multiple payments queue;
+**order of arrival does not change the answer**; a payment dated before a charge still
+pays it; **exactly 30/60/90 fall in the lower bucket** and one day past each moves up;
+future-dated charges age to 0; a customer in credit shows nothing overdue; an advance
+offsets an old charge; overdue counts only past the threshold; **buckets minus unapplied
+credit equals the plain ledger sum across five different ledger shapes**; no paise is
+created or destroyed.
+`collections_test` (16, over the real ledger): buckets from real rows; FIFO changes the
+buckets after a payment; **aging reconciles to `customerOutstandingPaise` per customer
+and to `watchTotalOutstandingPaise` in aggregate**; supplier entries provably do not leak
+in; the list excludes non-overdue and sorts worst-first; a customer in credit never
+appears; **a broken promise outranks a bigger debt**; the threshold is configuration;
+promise-to-pay persists, is editable, and **writes nothing to the ledger**; clearing
+soft-deletes; blanks store as null.
+
+**Missing:** no widget test for the collections screen or the follow-up editor. Promise
+dates are typed, not picked.
+
+---
+
+### 1.11 Licences + stock write-off — **75%** *(new)*
+
+**Exists:** `licence.dart` (pure urgency ladder), `licence_repository.dart`,
+`licence_list_screen`, `licence_form_screen`; `stock_service.recordWriteOff`,
+`write_off_screen.dart`, the `reason` column, a near-expiry write-off action, the
+dashboard licence alert card, the billing pesticide warning, and the shop's own FCO
+licence + GSTIN in Settings.
+
+**Tests — 20** (`licences_writeoff_test`): write-off leaves derived stock (product and
+batch); is an append-only negative movement with a **structured reason**, two rows total,
+nothing edited; the guard refuses UPDATE and DELETE; zero/negative quantity and unknown
+reason rejected; **a write-off appears in the FCO register as an issue**; **closing still
+equals derived on-hand with write-offs present**; a pre-period write-off is opening, not
+an issue; urgency escalates through 60/30/7/expired with exact boundaries; expiring today
+is still valid and yesterday is expired; missing/unparseable expiry raises no false alarm;
+alerts sorted worst-first; no-expiry sorts last and does not alert; pesticide-expired
+detection including "one valid licence supersedes a lapsed one" and "no licence on file is
+a data gap"; licence writes touch neither ledger.
+
+**Missing:** the **billing warning dialog has no widget test** — the repository predicate
+is tested, the UI path that shows the dialog is not. No licence reminder outside the app.
+The write-off screen is untested at widget level.
+
+---
+
+### 1.12 Hindi / English i18n — **80%**
+
+**Exists:** 402 message keys in both `en` and `hi` — **full parity**. (The raw line-count
+difference of one is an `@`-metadata `description` sub-key, not a missing translation;
+verified key-by-key today.) The language toggle in Settings drives `MaterialApp.locale`
+and persists. Noto Sans + Noto Sans Devanagari bundled and committed.
+
+**Tests — 4** (`hindi_theme_smoke_test`): Inventory, Khata list, Customer statement +
+Record payment, and Billing each render under `hi` with the real theme **without
+overflow**.
+
+**Missing:** the **four new slices' screens have no Hindi render test** — suppliers,
+collections, licences, restore, write-off and the reports screen are all untested in
+Hindi, where Devanagari is materially wider than Latin. The most likely place a layout
+break is hiding.
+
+---
+
+### 1.13 UI / design system + nav shell — **75%**
+
+**Exists:** `app_theme` (light + dark), `app_colors`, `app_typography`, `app_dimens`,
+`khata_colors` ThemeExtension; `AmountText`, `KGrid*`, `KeyHint`, `StatusPill`;
+`app_shell.dart` with an 8-section NavigationRail.
+
+**Tests — 6** (`app_shell_test`): all eight sections present with ARB labels; starts on
+the dashboard; the rail switches to reports; settings is reachable and shows local-only
+sync; a visited section stays alive across navigation; can open directly on a section.
+
+**Missing:** dark theme unreachable (`themeMode: ThemeMode.light` hardcoded). Shell tests
+deliberately avoid Inventory/Khata because two live Drift streams trip the test binding's
+pending-timer check. **Settings is now long enough that it needed a 2800px-tall test
+viewport to lay out** — a real signal it should be split before a pilot sees it. Never
+rendered at Windows DPI.
 
 ---
 
@@ -295,240 +310,118 @@ tests (they assert no overflow under the real theme + real font).
 
 | Module | % | Tests | Biggest gap |
 |---|---:|---:|---|
-| Products + batches + stock-in | 75% | 7 | no supplier/licence UI; reorder + near-expiry not surfaced |
-| Billing (BoS + PoS capture) | 70% | 21 | print doesn't print; share doesn't launch |
-| Khata (ledger/statement/payments/reminders) | 80% | 10 | reminder is clipboard, not one-tap |
-| Dashboard | 0% | 0 | does not exist |
-| Reports (day book/outstanding/expiry/FCO) | 5% | 0 | does not exist — incl. the FCO differentiator |
-| Offline-first + sync + backup | 40% | 6 (+1 never run) | app never calls `connect()`; no sign-in; no backup |
-| Hindi / English i18n | 70% | 4 | no language toggle; `locale:` never set |
-| UI / design system | 75% | 4 (same as i18n) | no nav shell; never seen on Windows |
+| Products / batches / stock-in | 80% | 7 | no CSV import; alerts live elsewhere |
+| Billing | 80% | 21 | print transport never executed |
+| Khata | 85% | 10 | no statement export |
+| Dashboard | 85% | 7 | licence card + new tiles untested at widget level |
+| Reports (5) | 80% | 24 | **aging report itself untested** |
+| Offline-first + sync | 80% | 22 | Flutter plugin linking still unproven |
+| Backup | 85% | 12 | CSVs unverified against the snapshot |
+| Restore *(new)* | 85% | 15 | no widget test for the screen |
+| Supplier ledger *(new)* | 80% | 13 | no payables aging/export |
+| Aging & collections *(new)* | 85% | 33 | no widget tests |
+| Licences + write-off *(new)* | 75% | 20 | billing warning dialog untested |
+| i18n | 80% | 4 | **no Hindi test for any new screen** |
+| UI / nav shell | 75% | 6 | Settings too long; dark unreachable |
 
-Total distinct tests: **73**, all passing.
+**237 tests total**, all passing.
 
 ---
 
 ## 2. Two completion numbers
 
-### Built & unit/widget-tested: **~55%**
+### Built & unit/widget-tested: **~81%**
 
-MVP-weighted across the eight modules (core loop weighted heavier than i18n/UI polish). The
-weighting is a judgement call; the module percentages above are the defensible part. What this
-number does mean: 73 tests pass, `flutter analyze` is clean, the money/quantity/rounding/GST
-core is genuinely exercised, and the two append-only invariants are enforced *and tested at the
-executor*, not merely documented.
+MVP-weighted across the thirteen modules. Concretely: 229 headless tests plus 8 native
+ones pass, `flutter analyze` is clean, the money/quantity/rounding/GST core and the FIFO
+allocation are genuinely exercised, and **all three append-only ledgers are enforced and
+tested at the executor**, not merely documented.
 
-What it does **not** mean: two of the six MVP bullets (dashboard, reports) are at zero, and two
-more (print, share) terminate in a snackbar and a clipboard.
+What it does **not** mean: five modules have no widget test for their newest screens, no
+new screen has ever been rendered in Hindi, and the server half of four migrations has
+never been applied anywhere.
 
 ### Verified running on a real target device: **0%**
 
-Stated plainly, with no rounding:
+Unchanged since the first report, stated plainly:
 
 - **Nothing in this project has ever been compiled as a Windows binary.** There is no
-  `windows/` directory. There is no `android/`, `ios/`, `linux/`, or `macos/` either.
-  `flutter create . --platforms=windows,android` — step 2 of `docs/SETUP.md` — has not been
-  run. `flutter build windows` has therefore never been attempted, let alone succeeded.
-- **The only evidence the app "runs" is:** (a) `flutter test` widget renders under the headless
-  test binding on macOS, (b) a Chrome preview driven by `lib/main_dev.dart` +
-  `lib/dev/web_database.dart` — **both of which are gitignored and not in the repo** (see §4) —
-  and (c) the pure-Dart PowerSync round-trip below. None of the three is a Flutter app on the
-  target platform.
+  `windows/` directory — nor `android/`, `ios/`, `linux/` or `macos/` (checked today).
+  `flutter create . --platforms=windows,android` has not been run, so `flutter build
+  windows` has never been attempted, let alone succeeded.
+- The only things that have ever *executed* are: headless widget tests under the macOS
+  test binding; a Chrome dev preview driven by `lib/main_dev.dart` + `lib/dev/` (both
+  **gitignored and not in the repo**, so a fresh clone cannot run it); and the pure-Dart
+  sync round-trip.
+- **The Drift↔PowerSync handshake is proven** (gate 2) — but outside Flutter, via Dart
+  build hooks rather than platform plugins, a different mechanism from a Windows build.
 
-So: a shopkeeper's Windows laptop has never run one line of this code. Treat every screenshot,
-every layout judgement, and every "it works" as *unverified on target* until §3 gate 1 closes.
-
-### 2a. Drift↔PowerSync handshake: **PROVEN (2026-07-31), outside Flutter**
-
-This was previously listed as unproven. It is now proven — but only in a way that must be
-stated precisely, because it does **not** close the Windows gate.
-
-`test_native/sync_round_trip_test.dart` runs under **`dart test`** with no Flutter binding, no
-platform runner and no Xcode. It was run against the local self-hosted stack
-(`tools/local-backend`). Verbatim output:
-
-```
-$ dart test test_native/sync_round_trip_test.dart --reporter expanded
-Running build hooks...
-00:00 +0: Drift ⇄ PowerSync ⇄ Postgres (setUpAll)
-[PowerSync] INFO: Starting Rust sync iteration
-[PowerSync] FINE: Credentials: PowerSyncCredentials<endpoint: http://localhost:8080 …>
-[PowerSync] FINE: Validated and applied checkpoint
-00:01 +0: … the PowerSync core extension is loaded into SQLite
-  powersync core extension: 0.4.13/670c312e
-00:01 +1: … UP: a Drift write reaches Postgres through the CRUD queue
-  up → postgres: roundtrip-up-b950dfad-4d39-4b83-ac59-45b37ad8e84f
-00:01 +2: … DOWN: a Postgres write is replicated back into Drift
-[PowerSync] INFO: Could not apply checkpoint due to local data. Will retry at completed upload…
-[PowerSync] FINE: Validated and applied checkpoint
-00:02 +2: … postgres → down: roundtrip-down-732520e5-69f7-44d2-827a-f1c60f544366
-00:02 +3: … the append-only guard still fires on the PowerSync connection
-00:02 +4: All tests passed!
-```
-
-Confirmed independently in Postgres:
-
-```
-$ docker exec -i kk-local-postgres-1 psql -U postgres -d postgres \
-    -c "select id, name from customers where name like 'roundtrip-%';"
- 732520e5-69f7-44d2-827a-f1c60f544366 | roundtrip-down-732520e5-…
- b950dfad-4d39-4b83-ac59-45b37ad8e84f | roundtrip-up-b950dfad-…
-```
-
-**What this proves**
-
-- The compiled PowerSync SDK opens a real database and loads its **Rust core extension**
-  (`powersync_rs_version()` → `0.4.13/670c312e`) into SQLite **3.53.3**.
-- `SqliteAsyncDriftConnection(powerSync).interceptWith(AppendOnlyGuard())` — the exact
-  construction `PowerSyncService` uses — works against a real `PowerSyncDatabase`. The
-  "PowerSync owns the connection, Drift borrows it" claim in the CLAUDE.md architecture map is
-  no longer a claim.
-- The app's real `powersync_schema.dart` (14 tables) is accepted by the SDK.
-- **UP:** a write made through Drift into PowerSync's managed views is queued in `ps_crud`,
-  drained by the app's own `uploadCrudBatch`, and lands in Postgres.
-- **DOWN:** a row inserted directly in Postgres is replicated and delivered over the
-  authenticated `/sync/stream`, scoped to this user's store bucket, and reads back through
-  Drift.
-- The append-only guard fires on the **real PowerSync executor**, not just on plain SQLite —
-  so ledger immutability (CLAUDE.md §4) holds on the production connection type.
-
-**What this does NOT prove — and why gate 1 stays open**
-
-- **Plugin linking is a different mechanism entirely.** Under `dart test` the native libraries
-  come from the `sqlite3` and `powersync` packages' own **Dart build hooks** (native assets):
-  `sqlite3` 3.5.0 bundles SQLite itself, and `powersync` 2.3.1 downloads the core extension and
-  registers it as a `CodeAsset`. A real Flutter app does **not** use that path — it links
-  `sqlite3_flutter_libs` / `powersync_flutter_libs` as platform plugins through the Windows
-  CMake build. **That linking is still completely unverified**, and it is exactly where a
-  Windows build is most likely to break.
-- **No Flutter engine, no window, no widgets.** Nothing about UI, DPI, fonts, layout, or the
-  design system is touched.
-- **The app's startup path is not exercised.** `main.dart`, `path_provider`,
-  `Supabase.initialize`, `PowerSyncService`, and the sign-in gate are all untouched.
-- **`SupabaseConnector` itself is not under test.** It needs `supabase_flutter`, which cannot
-  load outside Flutter. To keep the proof honest rather than parallel, the CRUD drain loop was
-  extracted into `lib/data/sync/crud_uploader.dart` (Flutter-free), so the test drives the
-  **same `uploadCrudBatch` production uses**; only the transport differs (raw HTTP against
-  GoTrue + PostgREST instead of the Supabase client). The Supabase transport wrapper — roughly
-  30 lines — remains unexecuted.
-- **macOS ARM only.** Windows native assets have not been built.
-
-Net effect on the risk register: the "does the sync architecture actually work?" question is
-answered yes. The "does it build and link on Windows?" question is untouched.
-
-### 2b. OPEN BUG — the FCO register disagrees with itself on web vs native
-
-Found 2026-07-31 while verifying the web preview after the FFI fix. **Unresolved.**
-
-The FCO register's opening/receipts split is correct on native and wrong in the browser
-preview, for the same data:
-
-| Window | Native (`flutter test`) | Browser preview (dart2js + WASM SQLite) |
-|---|---|---|
-| `2020-01-01 → 2026-07-31` | opening 0, **receipts 3000 kg** | **opening 3000 kg**, receipts 0 |
-| `2026-07-01 → 2026-07-31` | 1 row, opening 3000 kg | **"Nothing in this period"** |
-
-A purchase dated `2026-06-20` must be a *receipt* in a window starting 2020 and an *opening
-balance* in a July window. Native does exactly that — pinned by
-`test/reports_test.dart` → "a purchase inside a wide window is a receipt, not an opening
-balance". The browser inverts it.
-
-What was ruled out: it is **not** stale JS (the served bundle was confirmed to contain the new
-SQL, and there is no service worker or cache on the origin), and **not** stale seed data (the
-persisted `krishi_dev` IndexedDB was deleted and the app re-seeded — the behaviour survived).
-Rewriting the query from numbered (`?1`) to positional (`?`) parameters **did not change it**,
-so the earlier hypothesis about parameter binding is unconfirmed and should not be repeated.
-
-Why it is not blocking, but must not be forgotten:
-- The **shipping target is Windows/native**, where the behaviour is correct and tested. The
-  browser preview is gitignored, dev-only scaffolding (`lib/main_dev.dart`, `lib/dev/`).
-- The closing balance is right in both (`closing == derived stock`), so nothing about stock
-  correctness is in question — only how the period is split into opening vs receipts.
-
-Why it still matters: the same query text runs on both, so *something* about date comparison
-or parameter handling differs between Drift's native and WASM backends. Until that is
-understood, treat any browser-preview report figure as indicative only, and do not use the
-preview to sign off report correctness. Next step when picked up: log the bound parameters and
-the raw `movement_date` values from inside the WASM build rather than reasoning from the UI.
+A shopkeeper's Windows laptop has still never run one line of this code. Every layout
+judgement and every "it works" remains *unverified on target*.
 
 ---
 
 ## 3. Gates still open
 
-| # | Gate | Status | Notes |
-|---|---|---|---|
-| 1 | **Windows compile-and-boot** | **OPEN — never attempted** | No `windows/` dir. Needs `flutter create . --platforms=windows,android`. First real risk of native-toolchain and `sqlite3_flutter_libs` surprises. Blocks gates 2, 8, 9. |
-| 2 | **PowerSync client-SDK round-trip** | **CLOSED for the SDK (2026-07-31), OPEN for Flutter linking** | `test_native/sync_round_trip_test.dart` proves the compiled SDK, the Drift↔PowerSync handshake and both sync directions under `dart test` — see §2a for the output and the precise limits. What remains is `sqlite3_flutter_libs` / `powersync_flutter_libs` **plugin linking in a Flutter build**, which is part of gate 1. |
-| 3 | **App never calls `connect()`** | **OPEN — new finding** | `main.dart` calls `initialize()` only. `connect()` has exactly one caller in the repo: the integration test. Even on a working Windows build, the app will not sync. |
-| 4 | **No sign-in UI** | **OPEN — new finding** | `AuthService` is used only by the integration test. Without a Supabase session the connector yields null credentials and sync stays idle by design. No screen exists to produce one. |
-| 5 | **Noto font bundling** | **CLOSED** | All 8 TTFs are present *and* `git ls-files`-tracked (~3.5 MB), declared in `pubspec.yaml`, and exercised by 4 Hindi render tests. `assets/fonts/README.md` still says the binaries are missing — **stale, should be updated.** |
-| 6 | **Language toggle UI** | **OPEN** | No `locale:` on `MaterialApp`; `language` config key unread; no Settings screen. i18n plumbing is done, user-facing switching is not. |
-| 7 | **Print transport** | **OPEN** | ESC/POS bytes are generated then discarded into a snackbar. No printing package, no USB/serial/Windows-print path. |
-| 8 | **WhatsApp launch** | **OPEN** | `wa.me` URI built, then shown in a dialog + clipboard. No `url_launcher`. Affects both bill share and khata reminders. |
-| 9 | **Auto-backup** | **OPEN — not started** | Zero code. MVP bullet 6. |
-| 10 | **Dashboard + Reports** | **OPEN — not started** | MVP bullets 4 and 5. |
-| 11 | **All work unpushed** | **OPEN** | `origin/main` is still at `Initial commit`. See §4. |
-| 12 | **GST-inclusive pricing** | **OPEN — question to you** | `docs/DECISIONS.md` §7: GST is tax-*exclusive*. If pilot shops price MRP-inclusive, an inclusive path is needed. Unanswered. Low urgency while the pilot is composition-scheme. |
-| 13 | **Signed-ledger convention** | **OPEN — confirmation only** | `docs/DECISIONS.md` §2 asks you to confirm `type='opening'` is stored as a positive (debit-sign) entry. Code and tests already assume yes. |
-
-Closed since `docs/DECISIONS.md` was written: GST scheme resolved to **composition** (both
-branches implemented, composition is the tested default); `pubspec.yaml` versions resolved and
-`pubspec.lock` committed (§8 of DECISIONS is stale); fonts bundled.
+| # | Gate | Status |
+|---|---|---|
+| 1 | **Windows compile-and-boot** | **OPEN — never attempted.** No `windows/` dir. Blocks 2c, 7, 13. Still the cheapest information available. |
+| 2 | PowerSync client SDK + Drift handshake | **CLOSED (re-verified today).** 4/4 native round-trip against the live local stack. |
+| 2b | **New tables' server schema + sync rules** | **CLOSED 2026-08-01.** Migrations 0002–0004 applied to the local Postgres (tables, columns, RLS, replica identity, publication — all verified by query). The duplicate `tools/local-backend/powersync/sync_rules.yaml` is **deleted**; `powersync/sync_rules.yaml` at the repo root is canonical and is bind-mounted into the container at `/sync-rules`, with `service.yaml` pointing there, so the two can no longer drift. Rules verified to cover every table in the PowerSync schema. The round-trip test now pushes a row **up** through `supplier_ledger_entries` and **down** through `customer_followups`, and asserts a server-side ledger UPDATE changes nothing while later uploads keep draining. |
+| 2c | Flutter plugin linking (`sqlite3_flutter_libs`, `powersync_flutter_libs`) | **OPEN.** Native assets ≠ plugin linking. Part of gate 1. |
+| 3 | App calls `connect()` after sign-in | **CLOSED.** Tested. |
+| 4 | Sign-in UI | **CLOSED**, with a "Continue offline" escape. |
+| 5 | Noto fonts bundled | **CLOSED.** |
+| 6 | Language toggle | **CLOSED** — but no new screen is Hindi-tested (§1.12). |
+| 7 | **Print transport** | **OPEN — written, never executed.** Win32 spooler + serial via FFI; the API surface type-checks, runtime behaviour is proven by nothing. Marked seam in `windows_raw_printer.dart`. |
+| 8 | WhatsApp / call launch | **CLOSED** (code path; never run on a device). |
+| 9 | Auto-backup | **CLOSED**, with the CSV coverage regression in §1.7. |
+| 10 | Dashboard + reports | **CLOSED.** |
+| 11 | **Nothing merged to `main`** | **OPEN.** `origin/main` is still at `Initial commit`; HEAD is 16 commits ahead. |
+| 12 | **Local DB schema upgrade path** | **CLOSED 2026-08-01.** `schemaVersion` bumped to 2; `onUpgrade` (and a defensive `beforeOpen`) now run `reconcileLocalSchema`, which creates missing tables and adds missing columns by comparing the live database against `allTables` — generic, additive, and future-proof rather than a per-version script. The synced path returns early, because PowerSync reconciles its own schema (proven by `test_native/powersync_schema_evolution_test.dart`). Restore now distinguishes an **older-version** backup from a corrupt one and refuses it with a plain message. `test/schema_upgrade_test.dart` (8 tests) starts from a deliberately old-shaped file — the blind spot that hid this. See DECISIONS §22. |
+| 13 | GST-inclusive pricing | **OPEN — question for you.** Moot while the pilot is composition. |
+| 14 | **FCO register format** | **OPEN — confirm against the pilot state's actual form.** Defaults are placeholders, not researched truth. |
+| 15 | **Browser-preview report discrepancy** | **OPEN — unexplained.** The FCO opening/receipts split is correct natively and inverted in the dart2js/WASM preview. Ruled out: stale JS, stale seed data, numbered SQL parameters. Native is the shipping target and is tested; do not sign off report correctness from the preview. |
 
 ---
 
 ## 4. Git state
 
-**Topology — a single linear chain, no merges, no divergence:**
+Seventeen commits in a **single linear chain**, no merges, no divergence:
 
 ```
-467ab52  Initial commit                       ← origin/main, origin/HEAD
-  ↓
-baab067  feat(inventory): products + inventory slice          ← feat/products-inventory
-  ↓
-0a2c794  feat(billing): composition BoS + subsidised PoS
-  ↓
-f946aab  fix(billing): PoS captures must not consume BoS numbers ← feat/billing-composition
-  ↓
-56ff0a8  feat(khata): ledger, statements, payments, opening balances, reminders
-  ↓
-0c285b6  chore: add web target for local UI preview           ← main, feat/khata
-  ↓
-8f38f68  feat(ui): design system + presentation pass
-  ↓
-6674600  feat(ui): bundle Noto Sans + Noto Sans Devanagari
-  ↓
-fc0ef4e  feat(ui): match the data-grid register               ← HEAD, feat/ui-design-system
+467ab52 Initial commit                          ← origin/main, origin/HEAD
+  ↓ … 3 commits …
+0c285b6 chore: web target for local UI preview  ← main, feat/khata
+  ↓ … 3 commits …
+fc0ef4e feat(ui): data-grid register            ← feat/ui-design-system
+2928797 feat: wire up the gaps                  ← feat/wire-up-gaps             (pushed)
+cf7a215 feat: dashboard, reports, backup, shell ← feat/dashboard-reports-backup (pushed)
+bcb40d0 test: pure-Dart sync proof              ← feat/pure-dart-sync-proof     (pushed)
+2ba1911 fix(web): FFI out of dart2js            ← fix/web-preview-ffi           (pushed)
+7293d52 feat(backup): restore                   ← feat/restore                  (pushed)
+439fba6 feat(suppliers): supplier ledger        ← feat/supplier-ledger          (pushed)
+18970ff feat(khata): aging & collections        ← feat/aging-collections        (pushed)
+d2efb5e feat: licences + write-off              ← HEAD, feat/licences-writeoff  (pushed)
 ```
 
-**Merged into `main`:** `feat/products-inventory`, `feat/billing-composition`, `feat/khata`
-(all are ancestors of `main` — they are position markers on a linear history, not merge
-commits).
+**Merged into `main`:** `feat/products-inventory`, `feat/billing-composition`,
+`feat/khata` — ancestors on a linear history, not merge commits.
 
-**Not merged into `main`:** `feat/ui-design-system` only — 3 commits ahead,
-**35 files, +2204 / −379**. It touches all 10 screens, both ARB files, `pubspec.yaml`, the test
-harness, and adds `lib/ui/` (9 new files) and `test/hindi_theme_smoke_test.dart`.
+**Not merged into `main`:** everything since, i.e. `feat/ui-design-system` plus the eight
+branches after it — **16 commits**. Because the history is linear, merging is a
+fast-forward and cannot conflict.
 
-**Risk of the unmerged chain: LOW.** It is a fast-forward — `git merge feat/ui-design-system`
-from `main` cannot conflict. Analyze is clean and all 73 tests pass on the branch tip. The
-only real cost is that `main` currently has no design system, no bundled fonts, and 4 fewer
-tests, so anything branched from `main` starts stale.
+**Uncommitted work:** none. `git status --porcelain` is empty.
 
-**Uncommitted work: none.** `git status --porcelain` is empty.
+**Pushed:** all eight recent branches exist on `origin`. **`origin/main` is still at
+`Initial commit`**, so the default branch a new clone gets contains none of this work. The
+risk is no longer "one machine failure loses everything" — that is retired — but "the
+canonical branch does not reflect the product".
 
-**Serious finding — everything is local-only.** `origin/main` is still at `Initial commit`.
-**All 8 feature commits are unpushed**, and no feature branch exists on the remote. The
-entire project lives on one Mac's working copy. This is the highest-probability way to lose
-the work outright.
-
-**Gitignored but present locally (in the working copy, not in the repo):**
-
-- `lib/main_dev.dart` and `lib/dev/` (`demo_seed.dart`, `web_database.dart`) — deliberately
-  ignored per `.gitignore`, because they write **fake demo data**. Correct call. But it means
-  **a fresh clone cannot run the browser preview** — the only way anyone has ever seen this
-  app. `docs/SETUP.md` §"Local UI preview" documents recreating them.
-- `lib/data/local/database.g.dart` and `lib/l10n/app_localizations*.dart` — generated, correctly
-  ignored, rebuilt by `build_runner` / `gen-l10n`.
+**Gitignored but present locally:** `lib/main_dev.dart` and `lib/dev/`. Deliberate (they
+seed fake data), but it means **a fresh clone cannot run the browser preview**, still the
+only way anyone has seen this app move.
 
 ---
 
@@ -536,107 +429,146 @@ the work outright.
 
 ### Built differently than planned
 
-1. **`PLAN.md` still says "Planning phase — no feature code written yet"** (line 5). Eight
-   feature commits later, that header is wrong and should be updated.
-2. **No `opening_balance` column on `customers`** — PLAN §4 lists one; CLAUDE.md §5 forbids it.
-   CLAUDE.md wins; an `opening` ledger entry is used, and `khata_service_test.dart` asserts the
-   column's absence. Deliberate, correct, and worth fixing in PLAN's data-model sketch.
-3. **Drift owns no migrations** — PLAN §1 says "typed queries + migrations". Under PowerSync,
-   the local tables are PowerSync-owned views, so Drift's migration is an intentional no-op and
-   schema truth lives in `powersync_schema.dart` + `supabase/migrations/`. Documented as
-   `DECISIONS.md` §1; a 3-file hand edit per column change.
-4. **No app-managed sync/dirty columns** — CLAUDE.md §7 wording says "sync metadata from day
-   one"; PowerSync owns `ps_crud`, so only `created_at`/`updated_at` exist. `DECISIONS.md` §4.
-5. **Ledger amounts stored signed** — outstanding is one clean `Σ amount_paise`.
-   `DECISIONS.md` §2, awaiting your confirmation.
-6. **Subsidised PoS capture got its own screen and its own number series.** PLAN §3 cut this to
-   "just capture a PoS transaction ID field on fertilizer sales." Reality: a dedicated
-   `subsidized_capture_screen.dart` (267L) that writes stock + ledger with **no** Bill of
-   Supply, plus a fix (`f946aab`) ensuring PoS captures don't consume BoS invoice numbers so
-   the statutory series stays gap-free. More than planned — and correct, but it is scope that
-   was explicitly deferred while dashboard and reports sit at zero.
-7. **Print and share are stubs, not deferrals.** PLAN §1 treats a print template as the only
-   MVP hardware work and share deep-links as the zero-cost MVP reminder channel. Both stop one
-   step short of the user-visible outcome (snackbar; clipboard). This reads as "done" in a demo
-   and is not.
-8. **Navigation is an app-bar of icon buttons**, not the screen list in PLAN §4 ("Dashboard ·
-   New Bill · Khata list · … · Settings"). No Settings screen exists at all.
+1. **`PLAN.md` line 5 still says "Planning phase — no feature code written yet"**, with a
+   status banner added later pointing here. The header itself remains wrong.
+2. **No `opening_balance` column on `customers`** — PLAN §4 lists one; CLAUDE.md §5 forbids
+   it. CLAUDE.md wins and a test asserts the absence. PLAN's data-model sketch is stale.
+3. **Drift owns no migrations** — schema truth is `powersync_schema.dart` + Postgres DDL
+   (DECISIONS §1). This is *also the cause of gate 12*: with no Drift migration path, an
+   existing local file never gains new tables.
+4. **Three ledgers, not two.** CLAUDE.md §4 and PLAN §2 both say "two append-only
+   ledgers". There are now three (`ledger_entries`, `stock_movements`,
+   `supplier_ledger_entries`). The invariant holds in spirit and the guard covers all
+   three, but **CLAUDE.md §4's wording is literally out of date**.
+5. **Subsidised PoS capture got its own screen and number series** — more than PLAN §3's
+   "just capture a PoS transaction ID field".
+6. **Collections and Suppliers are top-level shell sections**, giving 8 rail destinations
+   where PLAN §4 lists 7 screens.
+7. **Restore, aging/collections, supplier ledger and licence alerting are all beyond PLAN
+   §3's MVP** — §3 explicitly defers licence alerting to a later phase. Worth naming
+   plainly: these were built while the server-side sync work in §1.6 stayed unapplied.
 
-### In PLAN §3 MVP scope, not yet started
+### In PLAN §3 MVP scope, still unstarted
 
-- **Dashboard** (bullet 4) — 0%.
-- **Day book** report — 0%.
-- **Outstanding summary** report — 0%.
-- **Near-expiry list** report — 0%.
-- **FCO stock register export** (bullet 5) — 0%. The named differentiator.
-- **Auto-backup** (bullet 6) — 0%.
-- **Hindi/English toggle** (bullet 6) — plumbing done, toggle 0%.
-- **Settings screen** (PLAN §4 screen list) — 0%, though `settings` table + `ConfigService` exist.
-- **Supplier and licence capture** — tables exist, UI 0%.
+**Nothing.** All six MVP bullets now have code: products/batches/stock-in, fast billing,
+khata, dashboard, the four reports (incl. the FCO register), and offline+sync+backup with
+Hindi/English. The remaining gaps are verification and polish, not absent features.
 
 ---
 
-## 6. Top 5 risks, ordered
+## 6. What the four new slices changed about earlier modules
+
+**Schema lockstep — verified table-by-table and column-by-column today.**
+
+| | Drift | PowerSync | Postgres | Sync rules |
+|---|---|---|---|---|
+| All 17 synced tables | ✅ | ✅ | ✅ | ✅ |
+| `local_counters` | ✅ | — | — | — |
+| `store_users` | — | — | ✅ | ✅ |
+
+Both asymmetries are correct and intentional: `local_counters` is device-local and
+non-synced (CLAUDE.md §10); `store_users` is server-side RLS membership. Every new column
+(`issuing_authority`, `reason`, `payment_type`, `amount_paid_paise`, `promise_date`,
+`fco_license`, `gstin`) is present in all three client-side sources.
+
+**The supplier-ledger decision (parallel table vs party dimension) — held up.**
+`docs/DECISIONS.md` §17 chose a parallel `supplier_ledger_entries` table. Checked today:
+
+- `lib/data/local/queries/balances.dart` reads `ledger_entries` in 3 queries and
+  `supplier_ledger_entries` in 3 **separate** queries. No query touches both.
+- Nothing under `lib/features/khata/` or `lib/features/billing/` references
+  `supplier_ledger_entries` at all — grep returns nothing.
+- Every `FROM ledger_entries` carries a `customer_id` or `store_id` filter.
+- Isolation is asserted directly by `supplier_ledger_test` (khata outstanding unchanged by
+  large payables; khata row count unchanged by supplier writes) **and again** by
+  `collections_test` (supplier entries do not leak into aging).
+
+The decisive argument in §17 was that `watchTotalOutstandingPaise` sums with no customer
+predicate and would have silently included payables on a shared table. That query is
+unchanged and still correct.
+
+**RLS — correct.** `supplier_ledger_entries` has exactly two policies, `_select` and
+`_insert`. No UPDATE/DELETE policy exists, so those are denied by Postgres, matching the
+other two ledgers. `supplier_payments` and `customer_followups` get ordinary full-CRUD
+member policies, which is right for mutable tables. **Caveat: none of this RLS has ever
+been applied to a running Postgres** (gate 2b).
+
+**Append-only guard — extended correctly.** `protectedTables` now holds all three ledgers;
+the word-boundary regex still prevents lookalike-name false positives, and both UPDATE and
+DELETE on the new ledger are asserted to throw.
+
+**Regressions the new work introduced:**
+
+1. **Backup CSV no longer covers all ledgers** (§1.7) — 2 of 3, and missing the new
+   `reason` column. Degraded safety net, not data loss.
+2. **Restore's required-table list was not updated** (gate 12) — an old snapshot validates
+   and then leaves the app with missing tables.
+3. **Settings outgrew its screen** — it needed a 2800px-tall test viewport to lay out.
+4. **CLAUDE.md §4's "two append-only ledgers" wording is stale** (§5.4).
+
+---
+
+## 7. Top 5 risks
+
+*(The two risks that headed this list on 2026-07-31 — the local schema-upgrade break and
+the unapplied server schema — are retired; see gates 12 and 2b.)*
 
 ### 1. Nothing has ever run on Windows — the target platform is entirely unproven
-The full stack (Flutter Windows embedder + `sqlite3_flutter_libs` native lib + PowerSync +
-Drift + bundled fonts at Windows DPI) has never been compiled together. Every completion number
-above is a claim about source code, not about a running program. Native-toolchain failures at
-this layer are common and can be days of work, and they would invalidate layout judgements
-across all 10 screens at once.
-**Retired by:** `flutter create . --platforms=windows,android` → `flutter build windows` →
-launch the app on a real cheap Windows laptop and complete one sale end to end. **Do this
-first — it gates everything else and it is the cheapest information you can buy.**
+~16,700 lines, 237 tests, and not one proves the app opens a window. The full native
+stack (Flutter Windows embedder + `sqlite3_flutter_libs` + `powersync_flutter_libs` +
+Drift + bundled fonts at Windows DPI) has never been compiled together. Every completion
+number in §2 is a claim about source code. Failures at this layer are common and would
+invalidate layout judgements across all thirteen modules at once.
+**Retires when:** `flutter create . --platforms=windows,android` → `flutter build windows`
+→ one sale completed end-to-end on a real cheap laptop. **Still do this first.**
 
-### 2. The Drift↔PowerSync handshake is unproven, and the app never even attempts it
-Two compounding problems. First, the client-SDK leg of sync has never executed (gate 2) — the
-backend is proven by curl, which proves the server, not `SqliteAsyncDriftConnection` over
-PowerSync's managed views. Second, even a working build **would not sync**, because `main.dart`
-never calls `connect()` and no sign-in screen exists to produce a session (gates 3, 4). If the
-handshake is broken, it invalidates the core architectural bet ("local DB is truth, syncs
-cleanly") and the fallback — hand-rolled sync — is the footgun PLAN §1 explicitly warns against.
-**Retired by:** running `integration_test/sync_smoke_test.dart` on the Windows target with real
-`--dart-define` creds (the harness and command are ready in `tools/local-backend/setup.sh`),
-*then* adding a sign-in screen and calling `connect()` after auth.
+### 2. Five new screens exist that no test has ever rendered, in either language
+Collections, suppliers (×4), licences (×2), restore and write-off have repository-level
+coverage but no widget test — and **no new screen has ever been rendered in Hindi**, where
+Devanagari is materially wider. The single Hindi smoke test covers four original screens.
+Settings already needs a 2800px-tall test viewport to lay out. The likeliest failure is
+not a wrong number; it is a shopkeeper opening Collections in Hindi on a 1366×768 laptop
+and finding it unusable.
+**Retires when:** the Hindi smoke test is extended to the new screens, and the collections
+/ licence-alert / billing-warning paths get widget tests.
 
-### 3. All work is unpushed — one machine failure loses the project
-`origin/main` is at `Initial commit`. Eight commits, ~6,400 lines of `lib/`, 73 tests, the full
-Postgres migration, and the self-hosted backend harness exist in exactly one place. There is no
-scenario in which this risk is worth carrying.
-**Retired by:** `git push -u origin main` and `git push -u origin feat/ui-design-system` today.
-Two commands. (Merge the UI branch to `main` first — it is a clean fast-forward.)
+### 3. Two features that look finished are unverifiable where it counts
+The Win32 print transport has never executed (gate 7), and the FCO register — the named
+differentiator — disagrees with itself between native and the browser preview for reasons
+still unexplained (gate 15), while its column format is a placeholder nobody has checked
+against a real state form (gate 14). A pilot judges this product on printing a bill and on
+handing an inspector a register.
+**Retires when:** a bill prints on real hardware; the WASM discrepancy is instrumented
+from inside the build rather than inferred from the UI; and the register format is checked
+against the pilot state's actual form.
 
-### 4. The MVP's differentiator and its daily home screen are both at zero
-Dashboard and all four reports are 0%, including the FCO stock register that PLAN §3 names as
-the reason to choose this over Khatabook. Meanwhile effort went into a PoS capture flow that
-PLAN explicitly cut. A pilot shop opening the app lands on an inventory list and cannot see
-today's sales, total udhaar, low stock, near-expiry, or produce any statutory register. The
-plumbing makes each of these cheap — every one is a `SUM` over an existing ledger — which is
-exactly why leaving them at zero while polishing chrome is the wrong ordering.
-**Retired by:** building Dashboard + day book + outstanding + near-expiry + FCO export. Budget
-this as the next substantial slice, ahead of any further UI refinement.
+### 4. Sync is proven only against the local self-hosted stack, never a real Supabase
+Gate 2b is closed, but everything it proves was proven against `tools/local-backend` —
+a GoTrue + PostgREST + PowerSync stack we control. A hosted Supabase project differs in
+ways that matter: JWKS-based token verification rather than a shared secret, connection
+limits, and a migration workflow (`supabase db push`) that has never been run. The
+production `SupabaseConnector` — the ~30 lines that actually talk to Supabase — is still
+the only part of the upload path with **zero** executions.
+**Retires when:** the round-trip runs against a real Supabase project using
+`SupabaseConnector`, with migrations applied through the Supabase CLI.
 
-### 5. The demo looks finished but the two actions the shopkeeper actually performs don't work
-"Print bill" shows a snackbar with a byte count. "Send WhatsApp reminder" copies text to the
-clipboard. Both render convincingly and both dead-end. A pilot shop will judge the product on
-exactly these two actions on day one, and a demo can pass without either being noticed.
-Related: with no language toggle and no `locale:` set, a Hindi-first shopkeeper on an
-English Windows laptop cannot reach Hindi at all — despite 166 translated keys and a bundled
-Devanagari font already sitting in the binary.
-**Retired by:** adding a print transport (USB/serial ESC/POS or Windows print driver), adding
-`url_launcher` and launching the `wa.me` URI, and adding a Settings screen with a language
-toggle that writes the `language` config key and drives `MaterialApp.locale`.
+### 5. `main` does not contain the product
+Gate 11. Seventeen commits of work sit on feature branches; `origin/main` is still the
+initial scaffold. Anyone cloning the repo — a second developer, CI, a future you — gets an
+empty project. There is no technical obstacle: the history is linear and merging is a
+fast-forward. The risk is purely that it stays this way and someone builds from the wrong
+base, or that the branch chain gets reordered and the fast-forward is lost.
+**Retires when:** `main` is fast-forwarded to the tip and pushed.
 
 ---
 
 ## Recommended next three actions
 
-1. `git push` everything (5 minutes, retires risk 3).
-2. Merge `feat/ui-design-system` → `main` (clean fast-forward), then
-   `flutter create . --platforms=windows,android` and get a Windows binary to boot
-   (retires risk 1, unblocks risk 2).
-3. Run the sync smoke test on that Windows build against `tools/local-backend`
-   (retires the client leg of risk 2).
+1. **Merge to `main` and push it.** Seventeen commits sit only on feature branches; the
+   default branch is an empty scaffold. Fast-forward, zero conflict risk.
+2. **Get a Windows binary to boot** (gate 1) and complete one sale on a real laptop.
+3. **Extend the Hindi smoke test to the new screens** — the cheapest way to find the
+   layout breaks that gate 1 will otherwise surface all at once.
 
-Only after those three does any completion percentage above become a statement about working
-software rather than about source code.
+Only after (3) does any percentage in §2 become a statement about working software rather
+than about source code.

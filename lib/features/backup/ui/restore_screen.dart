@@ -57,7 +57,9 @@ class _RestoreScreenState extends State<RestoreScreen> {
 
     if (!info.ok) {
       messenger.showSnackBar(SnackBar(
-        content: Text(l10n.restoreRejected(info.detail ?? '')),
+        content: Text(info.verdict == SnapshotVerdict.outdatedSchema
+            ? l10n.restoreOutdated
+            : l10n.restoreRejected(info.detail ?? '')),
       ));
       return;
     }
@@ -131,8 +133,11 @@ class _RestoreScreenState extends State<RestoreScreen> {
         messenger
             .showSnackBar(SnackBar(content: Text(l10n.restoreBlockedBySync)));
       case RestoreOutcome.rejected:
-        messenger.showSnackBar(
-            SnackBar(content: Text(l10n.restoreRejected(result.detail ?? ''))));
+        messenger.showSnackBar(SnackBar(
+          content: Text(result.outdated
+              ? l10n.restoreOutdated
+              : l10n.restoreRejected(result.detail ?? '')),
+        ));
       case RestoreOutcome.unsupportedPlatform:
         messenger
             .showSnackBar(SnackBar(content: Text(l10n.restoreUnsupported)));

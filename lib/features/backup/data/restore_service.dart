@@ -121,6 +121,7 @@ class RestoreService {
       return RestoreResult(
         RestoreOutcome.rejected,
         detail: validation.detail,
+        outdated: validation.verdict == SnapshotVerdict.outdatedSchema,
       );
     }
 

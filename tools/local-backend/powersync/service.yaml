@@ -12,7 +12,10 @@ storage:
 port: 80
 
 sync_rules:
-  path: /config/sync_rules.yaml
+  # The repo-root powersync/sync_rules.yaml is canonical and is mounted here by
+  # docker-compose. There is deliberately no copy under tools/local-backend —
+  # a second copy silently drifted once already (docs/STATUS.md gate 2b).
+  path: /sync-rules/sync_rules.yaml
 
 # Validate the HS256 tokens minted by the local GoTrue (shared secret as an
 # `oct` JWK). `aud` on GoTrue user tokens is "authenticated".

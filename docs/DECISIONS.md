@@ -53,6 +53,9 @@ opening *in credit* (rare — the shop owes the farmer) is representable as a
 negative `opening` amount; no schema change needed.
 
 ## 3. Immutability is enforced in the database, not just in code
+*(See §23 for a measured correction to the word "denied" below, and note there are
+now THREE such ledgers — `supplier_ledger_entries` joined them in migration 0002.)*
+
 `ledger_entries` and `stock_movements` get **only INSERT + SELECT** RLS policies
 in Postgres — no UPDATE/DELETE policy means those operations are denied for app
 users. This is stronger than a code convention. Note: the Supabase `service_role`
@@ -465,3 +468,71 @@ that has not yet entered its licences would otherwise be nagged on every single
 pesticide sale, and an alert that fires constantly is an alert nobody reads.
 Correspondingly, a licence with no expiry date recorded sorts last in the list
 and does not raise an alarm — it is a prompt to fill in the date.
+
+## 22. The two schema paths need different handling — and only one was implemented
+**Fixed 2026-08-01.** `AppDatabase` runs over two very different substrates, and
+until now only one of them had a schema-evolution story.
+
+**Synced path (PowerSync owns the connection).** Nothing to do. Verified by
+experiment, not assumed: `test_native/powersync_schema_evolution_test.dart` opens
+a database with a one-table `Schema`, closes it, reopens with a two-table
+`Schema`, and the new table is present, usable, and the old data is intact.
+PowerSync reconciles its own local schema on every `initialize()`. Drift's
+`onUpgrade` therefore **returns immediately** when `driftManagesSchema` is false —
+touching PowerSync's tables from Drift would fight it.
+
+**Local path (`driftManagesSchema: true` — the pilot's mode, plus dev and tests).**
+Nothing else owns the schema, so Drift must both create *and* evolve it. This half
+did not exist: `schemaVersion` stayed at `1` through migrations 0002-0004 and
+`onUpgrade` was an empty block, so **every already-installed device would have
+kept a v1 database** and thrown `SqliteException` the moment it touched
+Suppliers, Collections or Licences.
+
+The fix is `reconcileLocalSchema`, and it is deliberately **generic rather than a
+per-version script**: it runs `createAll()` (which emits `CREATE TABLE IF NOT
+EXISTS`) and then compares every table in `allTables` against `PRAGMA table_info`,
+issuing `ADD COLUMN` for anything missing. A future table or column is picked up
+by bumping `schemaVersion` alone, so the upgrade cannot drift out of step with the
+table definitions the way a hand-written script does. It is additive only —
+nothing is dropped, renamed or rewritten — which is what makes it safe to run over
+a database holding real ledger rows.
+
+It also runs from `beforeOpen` when the database was not just created, because a
+file written before `schemaVersion` existed reports version 0 and never triggers
+`onUpgrade` at all.
+
+**Restore got the same hole and the same fix.** The validator's table list was
+split in two: `_identifyingTables` (Phase-0 tables — their absence means the file
+is not ours) and `_tablesAddedSinceV1`. A backup missing the second set is a
+genuine backup from an older app version, so it now returns
+`SnapshotVerdict.outdatedSchema` and the UI says *"This backup was made by an
+older version of the app"* rather than implying the file is corrupt. Refusing is
+the right answer: restoring it would put a v1 database under a v2 app.
+
+**Why no test caught this:** every test built its database from scratch, where
+`onCreate` runs and everything exists. `test/schema_upgrade_test.dart` now starts
+from a deliberately old-shaped file — tables dropped, `user_version` wound back —
+and asserts the tables and columns appear, that they are *usable* and not merely
+present, and that pre-existing ledger rows survive unchanged.
+
+## 23. Correction: append-only RLS makes a ledger UPDATE a no-op, not an error
+**Measured 2026-08-01.** §3 says the ledgers' RLS "denies" UPDATE and DELETE.
+Having now actually pushed an UPDATE at a live Postgres through PostgREST, the
+precise behaviour is worth recording because it differs from that wording:
+
+With **no UPDATE policy at all**, RLS makes zero rows visible to the statement, so
+the UPDATE matches nothing and PostgREST returns **success with nothing changed** —
+not `42501`. The round-trip test prints `accepted-but-no-op` and asserts the row's
+`amount_paise` is unchanged server-side.
+
+The guarantee that matters is intact and now proven end-to-end: **an append-only
+row cannot be altered through the app's credentials**. Two practical consequences:
+
+- It is *safer* than an error for the sync queue: a stray UPDATE that somehow
+  reached the upload queue would be acked rather than retried forever, so the
+  queue cannot jam. The test asserts a normal write still uploads immediately
+  afterwards.
+- It is *quieter* than an error, so nothing surfaces server-side if a client bug
+  starts emitting ledger UPDATEs. The client-side `AppendOnlyGuard` remains the
+  component that makes such a bug loud, and is therefore not redundant with RLS —
+  the two do different jobs.

@@ -47,6 +47,11 @@ enum SnapshotVerdict {
   /// Opens, but does not look like a Krishi Khata database.
   wrongSchema,
 
+  /// A genuine Krishi Khata backup, but from a version of the app before some
+  /// tables existed. Restoring it would leave the app missing tables, so it is
+  /// refused rather than half-applied (docs/DECISIONS.md §22).
+  outdatedSchema,
+
   /// This platform cannot validate or restore (web preview).
   unsupportedPlatform,
 }
@@ -101,6 +106,7 @@ class RestoreResult {
     this.detail,
     this.safetyBackupPath,
     this.stagedPath,
+    this.outdated = false,
   });
 
   final RestoreOutcome outcome;
@@ -109,6 +115,10 @@ class RestoreResult {
   /// Where the CURRENT database was copied before anything was staged.
   final String? safetyBackupPath;
   final String? stagedPath;
+
+  /// True when the snapshot was a genuine backup from an older app version.
+  /// The UI says so plainly instead of implying the file is corrupt.
+  final bool outdated;
 
   bool get ok => outcome == RestoreOutcome.staged;
 }

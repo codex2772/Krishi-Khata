@@ -459,5 +459,6 @@
   "@writeOffTooMuch": { "placeholders": { "available": {} } },
   "pesticideLicenceWarning": "Your pesticide licence has expired. Selling pesticides now is an offence — you can still record this sale, but renew the licence.",
   "sellAnyway": "Record anyway",
-  "availableLabel": "Available"
+  "availableLabel": "Available",
+  "restoreOutdated": "This backup was made by an older version of the app, so it cannot be restored. Use a newer backup."
 }
