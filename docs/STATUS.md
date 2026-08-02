@@ -1,7 +1,8 @@
 # Krishi Khata — Status Report
 
 **Date:** 2026-08-02
-**Branch inspected:** `fix/schema-upgrade-and-server-sync` (working tree clean)
+**Branch inspected:** `feat/staff-advances` (working tree clean), which sits on
+`feat/staff-access-control`, which sits on `fix/schema-upgrade-and-server-sync`
 **Evidence base:** the repo itself — `docs/PLAN.md`, `docs/DECISIONS.md`, `CLAUDE.md`, the
 file tree, `git log --all`, and live runs of `flutter analyze`, `flutter test` and the
 pure-Dart sync round-trip against the local backend, all on this machine today. Nothing
@@ -499,16 +500,18 @@ how much can be advanced.
 
 ## 2. Two completion numbers
 
-### Built & unit/widget-tested: **~81%**
+### Built & unit/widget-tested: **~82%**
 
-MVP-weighted across the thirteen modules. Concretely: 229 headless tests plus 8 native
+MVP-weighted across the fifteen modules. Concretely: 366 headless tests plus 23 native
 ones pass, `flutter analyze` is clean, the money/quantity/rounding/GST core and the FIFO
-allocation are genuinely exercised, and **all three append-only ledgers are enforced and
-tested at the executor**, not merely documented.
+allocation are genuinely exercised, and **all four append-only ledgers are enforced and
+tested at the executor**, not merely documented — plus role enforcement is now proven at
+the database and on the sync stream, not just in widgets.
 
-What it does **not** mean: five modules have no widget test for their newest screens, no
-new screen has ever been rendered in Hindi, and the four migrations' server half has been
-applied only to the local self-hosted stack — never to a real Supabase project (risk 4).
+What it does **not** mean: the six migrations' server half has been applied only to the
+local self-hosted stack — never to a real Supabase project (risk 4) — and on a shared
+laptop the server enforces the LAPTOP's role, not the PIN-switched person's, until each
+staff member gets their own Supabase login (gate 17, DECISIONS §24).
 
 ### Verified running on a real target device: **0%**
 
@@ -558,7 +561,7 @@ judgement and every "it works" remains *unverified on target*.
 
 ## 4. Git state
 
-Eighteen commits in a **single linear chain**, no merges, no divergence:
+Twenty-one commits in a **single linear chain**, no merges, no divergence:
 
 ```
 467ab52 Initial commit                          ← origin/main, origin/HEAD
@@ -580,14 +583,14 @@ d2efb5e feat: licences + write-off              ← feat/licences-writeoff      
 **Merged into `main`:** `feat/products-inventory`, `feat/billing-composition`,
 `feat/khata` — ancestors on a linear history, not merge commits.
 
-**Not merged into `main`:** everything since, i.e. `feat/ui-design-system` plus the nine
-branches after it — **17 commits**. Because the history is linear, merging is a
+**Not merged into `main`:** everything since, i.e. `feat/ui-design-system` plus the eleven
+branches after it — **20 commits**. Because the history is linear, merging is a
 fast-forward and cannot conflict.
 
 **Uncommitted work:** none. `git status --porcelain` is empty.
 
-**Pushed:** all nine recent branches exist on `origin`, including
-`fix/schema-upgrade-and-server-sync` at the tip. **`origin/main` is still at
+**Pushed:** all eleven recent branches exist on `origin`, including
+`feat/staff-access-control` and `feat/staff-advances` at the tip. **`origin/main` is still at
 `Initial commit`**, so the default branch a new clone gets contains none of this work. The
 risk is no longer "one machine failure loses everything" — that is retired — but "the
 canonical branch does not reflect the product".
@@ -782,7 +785,7 @@ base, or that the branch chain gets reordered and the fast-forward is lost.
 
 ## Recommended next three actions
 
-1. **Merge to `main` and push it.** Eighteen commits sit only on feature branches; the
+1. **Merge to `main` and push it.** Twenty commits sit only on feature branches; the
    default branch is an empty scaffold. Fast-forward, zero conflict risk.
 2. **Get a Windows binary to boot** (gate 1) and complete one sale on a real laptop.
    Now the single highest-value action left: the Hindi layout sweep that used to sit here
