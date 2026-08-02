@@ -775,8 +775,11 @@ class _FcoRegisterView extends StatelessWidget {
               if (format.showSupplier)
                 KHeaderCell(l10n.colSupplier, width: 140),
               if (format.showOpening)
+                // 130, not 110: the Hindi title is the single word
+                // "प्रारंभिक", which has no break opportunity, so wrapping
+                // cannot save it the way it saves the two-word titles.
                 KHeaderCell(l10n.colOpening,
-                    width: 110, align: TextAlign.right),
+                    width: 130, align: TextAlign.right),
               KHeaderCell(l10n.colReceipts, width: 110, align: TextAlign.right),
               KHeaderCell(l10n.colIssues, width: 110, align: TextAlign.right),
               KHeaderCell(l10n.colClosing,
@@ -801,7 +804,7 @@ class _FcoRegisterView extends StatelessWidget {
                           width: 140),
                     if (format.showOpening)
                       kCell(Text('${r.opening.format()} ${r.unit}'),
-                          width: 110, align: Alignment.centerRight),
+                          width: 130, align: Alignment.centerRight),
                     kCell(Text(r.receipts.format()),
                         width: 110, align: Alignment.centerRight),
                     kCell(Text(r.issues.format()),

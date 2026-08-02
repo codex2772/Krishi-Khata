@@ -12,7 +12,7 @@ here is reconstructed from memory.
 | Command | Result |
 |---|---|
 | `flutter analyze` | **No issues found!** (6.7s) |
-| `flutter test` | **229/229 passed** |
+| `flutter test` | **270/270 passed** (was 229 before this work) |
 | `dart test test_native/` (live local backend) | **8/8 passed** — incl. both new tables |
 | `psql` against the local Postgres | 18 tables, 8 policies on the ledgers/mutable pair, all 5 new columns present |
 | `flutter build web --release -t lib/main_dev.dart` | passed 2026-08-01, **not re-run today** |
@@ -22,8 +22,8 @@ Gates 2b and 12 were closed on 2026-08-01 and **independently re-verified today*
 stack was brought up from cold (`tools/local-backend/setup.sh`), the server schema and RLS
 were queried directly, and the 8 native tests were re-run green against it.
 
-Source: ~16,700 lines of Dart in `lib/` (excluding generated), **237 declared tests**
-(229 under `flutter test` + 8 native), 403 ARB message keys in both `en` and `hi`.
+Source: ~16,700 lines of Dart in `lib/` (excluding generated), **278 declared tests**
+(270 under `flutter test` + 8 native), 403 ARB message keys in both `en` and `hi`.
 
 ---
 
@@ -100,8 +100,15 @@ uses the reorder level and excludes healthy products; near-expiry batches with s
 appear with day counts; the empty state says so plainly; never-backed-up state; last
 backup renders once recorded; a backup with no folder reports it rather than pretending.
 
-**Missing:** the licence alert card and the "I owe" / overdue tiles have **no widget
-test** — covered only at repository level. Never verified at any real DPI.
+**Fixed 2026-08-02:** the licence alert card and the "I owe" / overdue tiles now have
+**8 widget tests** (`new_screens_widget_test`): an expired licence raises the card and
+says *stop trading* in words; a licence expiring soon alerts **without** the offence
+warning; a healthy licence raises no card at all; the card opens the licence screen;
+"I owe" shows the derived payable and drops by exactly a supplier payment; overdue counts
+only debt past the configured threshold; and the 90-day footnote renders in full rather
+than ellipsized (a regression guard for the defect §1.12 found).
+
+**Missing:** never verified at any real DPI.
 
 ---
 
@@ -245,8 +252,14 @@ appears; **a broken promise outranks a bigger debt**; the threshold is configura
 promise-to-pay persists, is editable, and **writes nothing to the ledger**; clearing
 soft-deletes; blanks store as null.
 
-**Missing:** no widget test for the collections screen or the follow-up editor. Promise
-dates are typed, not picked.
+**Fixed 2026-08-02:** the collections screen and follow-up editor now have **4 widget
+tests** (`new_screens_widget_test`): only overdue customers are listed, worst first
+(asserted by on-screen position, not just order); a customer inside the window is absent;
+the empty state says so; call/WhatsApp/follow-up actions exist per row; and opening the
+follow-up editor **writes nothing to `ledger_entries`** — the row count is identical
+before and after (DECISIONS §19).
+
+**Missing:** promise dates are typed, not picked.
 
 ---
 
@@ -269,9 +282,16 @@ alerts sorted worst-first; no-expiry sorts last and does not alert; pesticide-ex
 detection including "one valid licence supersedes a lapsed one" and "no licence on file is
 a data gap"; licence writes touch neither ledger.
 
-**Missing:** the **billing warning dialog has no widget test** — the repository predicate
-is tested, the UI path that shows the dialog is not. No licence reminder outside the app.
-The write-off screen is untested at widget level.
+**Fixed 2026-08-02:** the billing warning dialog now has **6 widget tests**
+(`new_screens_widget_test`) driving the UI, not just the predicate: an expired pesticide
+licence warns *before* the sale commits and stock has not moved while the question is on
+screen; **Cancel records nothing** (stock unchanged, zero `sales` rows); "Record anyway"
+lets the sale through, because the warning informs rather than blocks (DECISIONS §21); a
+valid licence raises no dialog; **no licence on file raises no dialog** — a data gap is not
+a proven offence; and a non-pesticide sale never asks even with a lapsed pesticide licence.
+
+**Missing:** no licence reminder outside the app. The write-off screen is still untested at
+widget level (it renders clean in Hindi at 1366x768, but nothing drives it).
 
 ---
 
@@ -282,14 +302,49 @@ difference of one is an `@`-metadata `description` sub-key, not a missing transl
 verified key-by-key today.) The language toggle in Settings drives `MaterialApp.locale`
 and persists. Noto Sans + Noto Sans Devanagari bundled and committed.
 
-**Tests — 4** (`hindi_theme_smoke_test`): Inventory, Khata list, Customer statement +
-Record payment, and Billing each render under `hi` with the real theme **without
-overflow**.
+**Tests — 27** (`hindi_theme_smoke_test` 22 + `laptop_probe_self_test` 5).
+**Every screen in the app** now renders under `hi` with the real theme at
+**1366x768 — the pilot's actual laptop**, not a generous test surface: inventory, khata
+list, customer statement, record payment, billing, collections, the follow-up dialog,
+all four supplier screens, both licence screens, restore, write-off, all five reports,
+sign-in, settings and the dashboard.
 
-**Missing:** the **four new slices' screens have no Hindi render test** — suppliers,
-collections, licences, restore, write-off and the reports screen are all untested in
-Hindi, where Devanagari is materially wider than Latin. The most likely place a layout
-break is hiding.
+**Two detectors, because overflow alone was not enough.** `test/support/laptop.dart`
+asserts on both:
+
+1. **Overflow** — RenderFlex/RenderBox errors, collected *all* at once rather than the
+   single one `takeException()` surfaces, so a screen with six broken rows reports six.
+2. **Truncation** — every `RenderParagraph` with `didExceedMaxLines`. This is the Hindi
+   failure mode that **raises no exception at all**: a `Text` with
+   `overflow: TextOverflow.ellipsis` in a fixed-width cell silently becomes
+   "आपूर्तिकर्ता…". All three real defects found below were of this kind, and an
+   overflow-only test would have scored every one of those screens as clean.
+
+`laptop_probe_self_test` exists so the probe cannot pass vacuously: it asserts the
+viewport really is 1366x768 logical, that deliberate horizontal and vertical overflows
+*are* caught, that three broken rows report three, and that a clean layout reports none.
+
+**What was actually broken at 1366x768** (found by this work, now fixed):
+
+| Screen | Truncated label | Hindi-only? |
+|---|---|---|
+| Reports → Outstanding | "Last activity" / "अंतिम गतिविधि" | **No** — cut off in English too |
+| Reports → FCO register | "प्रारंभिक" (Opening) | **Yes** — English "Opening" fits |
+| Dashboard | "Nobody past 90 days" / "90 दिन से ऊपर कोई नहीं" | **No** — cut off in English too |
+
+Only one of the three is a Devanagari-width problem. The other two are columns and tiles
+that were **too narrow in any language** and had gone unnoticed because every existing
+widget test rendered at 1400–1800px wide. The fixes: grid column titles now wrap to two
+lines instead of ellipsizing (`KGridHeader`, with `gridHeaderHeight` 26→38); the FCO
+opening column widened 110→130 because the single Hindi word has no break opportunity and
+wrapping cannot save it; the dashboard stat-tile footnote allows two lines.
+
+**No screen overflowed.** Vertical content scrolls, which is correct behaviour, not a
+break.
+
+**Missing:** Marathi/Telugu/Punjabi remain untested (no ARB files yet). Nothing here has
+been seen at a real Windows DPI — this is the headless test binding at DPR 1.0, and
+gate 1 still owns that question.
 
 ---
 
@@ -305,9 +360,13 @@ sync; a visited section stays alive across navigation; can open directly on a se
 
 **Missing:** dark theme unreachable (`themeMode: ThemeMode.light` hardcoded). Shell tests
 deliberately avoid Inventory/Khata because two live Drift streams trip the test binding's
-pending-timer check. **Settings is now long enough that it needed a 2800px-tall test
-viewport to lay out** — a real signal it should be split before a pilot sees it. Never
-rendered at Windows DPI.
+pending-timer check. **Settings is not too long after all** — measured 2026-08-02 at
+1366x768 it is 1518px of content in a 722px viewport (2.1 screens of scroll) with **no
+overflow and no truncation in either language**. The 2800px-tall viewport in
+`settings_screen_test` is a harness convenience so every field is laid out at once for
+`find`, not evidence of a layout defect; the earlier reading of it as a warning sign was
+wrong. Splitting Settings would be a UX preference, not a fix, and was deliberately not
+done. Never rendered at Windows DPI.
 
 ---
 
@@ -318,18 +377,18 @@ rendered at Windows DPI.
 | Products / batches / stock-in | 80% | 7 | no CSV import; alerts live elsewhere |
 | Billing | 80% | 21 | print transport never executed |
 | Khata | 85% | 10 | no statement export |
-| Dashboard | 85% | 7 | licence card + new tiles untested at widget level |
+| Dashboard | 90% | 15 | never seen at a real Windows DPI |
 | Reports (5) | 80% | 24 | **aging report itself untested** |
 | Offline-first + sync | 80% | 22 | Flutter plugin linking still unproven |
 | Backup | 85% | 12 | CSVs unverified against the snapshot |
 | Restore *(new)* | 85% | 15 | no widget test for the screen |
 | Supplier ledger *(new)* | 80% | 13 | no payables aging/export |
-| Aging & collections *(new)* | 85% | 33 | no widget tests |
-| Licences + write-off *(new)* | 75% | 20 | billing warning dialog untested |
-| i18n | 80% | 4 | **no Hindi test for any new screen** |
-| UI / nav shell | 75% | 6 | Settings too long; dark unreachable |
+| Aging & collections *(new)* | 90% | 37 | promise dates typed, not picked |
+| Licences + write-off *(new)* | 85% | 26 | write-off screen untested at widget level |
+| i18n | 90% | 27 | only en+hi exist; never seen at real Windows DPI |
+| UI / nav shell | 80% | 6 | dark theme unreachable |
 
-**237 tests total**, all passing.
+**278 tests total** (270 headless + 8 native), all passing.
 
 ---
 
@@ -377,7 +436,7 @@ judgement and every "it works" remains *unverified on target*.
 | 3 | App calls `connect()` after sign-in | **CLOSED.** Tested. |
 | 4 | Sign-in UI | **CLOSED**, with a "Continue offline" escape. |
 | 5 | Noto fonts bundled | **CLOSED.** |
-| 6 | Language toggle | **CLOSED** — but no new screen is Hindi-tested (§1.12). |
+| 6 | Language toggle | **CLOSED.** Every screen is now Hindi-tested at 1366x768 (§1.12). |
 | 7 | **Print transport** | **OPEN — written, never executed.** Win32 spooler + serial via FFI; the API surface type-checks, runtime behaviour is proven by nothing. Marked seam in `windows_raw_printer.dart`. |
 | 8 | WhatsApp / call launch | **CLOSED** (code path; never run on a device). |
 | 9 | Auto-backup | **CLOSED.** The CSV coverage regression is fixed — all three ledgers export, `stock_movements` carries `reason` (§1.7). |
@@ -517,8 +576,9 @@ DELETE on the new ledger are asserted to throw.
 2. ~~**Restore's required-table list was not updated**~~ — **fixed 2026-08-01** (gate 12).
    The list is now split into `_identifyingTables` + `_tablesAddedSinceV1`, and an old
    snapshot is refused as `outdatedSchema` instead of validating into a broken app.
-3. **Settings outgrew its screen** — it needed a 2800px-tall test viewport to lay out.
-   **Still open.**
+3. ~~**Settings outgrew its screen**~~ — **withdrawn 2026-08-02.** Measured at 1366x768 it
+   scrolls 2.1 screens with no overflow and no truncation. The 2800px test viewport was a
+   harness convenience misread as a layout signal.
 4. **CLAUDE.md §4's "two append-only ledgers" wording is stale** (§5.4). **Still open** —
    there are three ledgers, and the guard and RLS both cover all three.
 
@@ -530,7 +590,7 @@ DELETE on the new ledger are asserted to throw.
 the unapplied server schema — are retired; see gates 12 and 2b.)*
 
 ### 1. Nothing has ever run on Windows — the target platform is entirely unproven
-~16,700 lines, 237 tests, and not one proves the app opens a window. The full native
+~16,700 lines, 278 tests, and not one proves the app opens a window. The full native
 stack (Flutter Windows embedder + `sqlite3_flutter_libs` + `powersync_flutter_libs` +
 Drift + bundled fonts at Windows DPI) has never been compiled together. Every completion
 number in §2 is a claim about source code. Failures at this layer are common and would
@@ -538,15 +598,22 @@ invalidate layout judgements across all thirteen modules at once.
 **Retires when:** `flutter create . --platforms=windows,android` → `flutter build windows`
 → one sale completed end-to-end on a real cheap laptop. **Still do this first.**
 
-### 2. Five new screens exist that no test has ever rendered, in either language
-Collections, suppliers (×4), licences (×2), restore and write-off have repository-level
-coverage but no widget test — and **no new screen has ever been rendered in Hindi**, where
-Devanagari is materially wider. The single Hindi smoke test covers four original screens.
-Settings already needs a 2800px-tall test viewport to lay out. The likeliest failure is
-not a wrong number; it is a shopkeeper opening Collections in Hindi on a 1366×768 laptop
-and finding it unusable.
-**Retires when:** the Hindi smoke test is extended to the new screens, and the collections
-/ licence-alert / billing-warning paths get widget tests.
+### 2. ~~Five new screens no test has ever rendered~~ — **RETIRED 2026-08-02**
+Every screen now renders under `hi` at **1366x768**, the pilot's real laptop, and the
+collections / licence-alert / billing-warning paths have widget tests (§1.12, §1.4, §1.10,
+§1.11). The specific fear named here — "a shopkeeper opening Collections in Hindi on a
+1366×768 laptop and finding it unusable" — was tested directly: Collections is clean.
+
+What the sweep actually found was **three truncated labels, and only one of them was a
+Hindi problem**; the other two were too-narrow columns and tiles that were cut off in
+English as well, hidden because every prior widget test rendered at 1400–1800px wide. All
+three are fixed. The lesson worth keeping is that the *generous test viewport* was the
+blind spot, not the language.
+
+**What replaces this risk:** the probe runs headless at DPR 1.0. Windows renders text
+through a different engine path at a real device pixel ratio, so "no truncation in the test
+binding" is not "no truncation on the laptop". That question belongs to risk 1 and only a
+Windows build answers it.
 
 ### 3. Two features that look finished are unverifiable where it counts
 The Win32 print transport has never executed (gate 7), and the FCO register — the named
@@ -580,11 +647,13 @@ base, or that the branch chain gets reordered and the fast-forward is lost.
 
 ## Recommended next three actions
 
-1. **Merge to `main` and push it.** Seventeen commits sit only on feature branches; the
+1. **Merge to `main` and push it.** Eighteen commits sit only on feature branches; the
    default branch is an empty scaffold. Fast-forward, zero conflict risk.
 2. **Get a Windows binary to boot** (gate 1) and complete one sale on a real laptop.
-3. **Extend the Hindi smoke test to the new screens** — the cheapest way to find the
-   layout breaks that gate 1 will otherwise surface all at once.
+   Now the single highest-value action left: the Hindi layout sweep that used to sit here
+   is done, and everything it could prove headless has been proven.
+3. **Give the aging report and the write-off screen their own tests** — the last two
+   named gaps where a repository is covered but the screen that reads it is not.
 
-Only after (3) does any percentage in §2 become a statement about working software rather
+Only after (2) does any percentage in §2 become a statement about working software rather
 than about source code.

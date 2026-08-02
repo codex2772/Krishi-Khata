@@ -226,9 +226,13 @@ class _StatTile extends StatelessWidget {
                 : theme.textTheme.titleLarge,
           ),
           if (footnote != null)
+            // Two lines: "Nobody past 90 days" already ellipsized inside a
+            // 210px tile in BOTH languages, and the Hindi
+            // "90 दिन से ऊपर कोई नहीं" is longer still. The count is the
+            // point of the footnote — truncating it removes the information.
             Text(footnote!,
                 style: theme.textTheme.bodySmall,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis),
         ],
       ),

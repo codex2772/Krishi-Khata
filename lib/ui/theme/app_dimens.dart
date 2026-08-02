@@ -36,7 +36,9 @@ abstract final class AppDimens {
   static const double controlHeight = 38;
 
   // Data-grid rhythm (matches the HTML visual target).
-  static const double gridHeaderHeight = 26;
+  /// Tall enough for a **two-line** column title, which Devanagari headers
+  /// routinely need at 1366x768 (see `KGridHeader`).
+  static const double gridHeaderHeight = 38;
   static const double gridRowHeight = 44;
 
   // A focus ring that's actually visible when tabbing (keyboard-first tool).

@@ -37,10 +37,15 @@ class KGridHeader extends StatelessWidget {
                 border:
                     Border(left: BorderSide(color: theme.colorScheme.outline)))
             : null,
+        // Two lines, not one. A column title is one to three words, and in
+        // Hindi the same title is materially wider than in English —
+        // "Last activity" fits 120px, "अंतिम गतिविधि" does not. Ellipsizing a
+        // *header* is worse than wrapping it: the row data stays readable but
+        // the reader no longer knows what the column is.
         child: Text(c.label,
             style: style,
             textAlign: c.align,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis),
       );
       return c.width == null
