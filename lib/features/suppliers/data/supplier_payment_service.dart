@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/ids/id_generator.dart';
 import '../../../core/util/time.dart';
 import '../../../data/local/database.dart';
@@ -12,10 +13,17 @@ import '../domain/supplier_ledger.dart';
 /// Mirrors `PaymentService` on the khata side, including the transaction: the
 /// document and its ledger effect can never be half-written.
 class SupplierPaymentService {
-  SupplierPaymentService(this._db, {required this.storeId});
+  SupplierPaymentService(
+    this._db, {
+    required this.storeId,
+    this.actor = const SingleUserActor(),
+  });
 
   final AppDatabase _db;
   final String storeId;
+
+  /// Who paid the distributor.
+  final Actor actor;
 
   Future<String> recordPayment({
     required String supplierId,
@@ -24,6 +32,7 @@ class SupplierPaymentService {
     String? note,
     String? date,
   }) async {
+    requirePermission(actor, Perm.supplierPay);
     if (amountPaise <= 0) {
       throw ArgumentError('A payment must be greater than zero.');
     }
@@ -44,6 +53,7 @@ class SupplierPaymentService {
             createdAt: now,
             updatedAt: now,
             note: Value(note),
+            staffId: Value(actor.staffId),
           ));
 
       // Negative, per the CHECK constraint on type='payment'.
@@ -60,6 +70,7 @@ class SupplierPaymentService {
             createdAt: now,
             sourceId: Value(paymentId),
             note: Value(note),
+            staffId: Value(actor.staffId),
           ));
     });
 

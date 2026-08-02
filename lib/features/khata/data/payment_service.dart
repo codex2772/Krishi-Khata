@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/ids/id_generator.dart';
 import '../../../core/util/time.dart';
 import '../../../data/local/database.dart';
@@ -11,10 +12,20 @@ import '../../billing/domain/billing.dart';
 /// against the account, not matched line-by-line to invoices — matching how
 /// these shops actually settle udhaar.
 class PaymentService {
-  PaymentService(this._db, {required this.storeId});
+  PaymentService(
+    this._db, {
+    required this.storeId,
+    this.actor = const SingleUserActor(),
+  });
 
   final AppDatabase _db;
   final String storeId;
+
+  /// Who is taking the money. Recording a payment is the one thing a biller is
+  /// deliberately not trusted with — the person at the counter should not be
+  /// able to mark an udhaar settled — so this method is permission-gated both
+  /// here and in the `payments` / `ledger_entries` RLS policies.
+  final Actor actor;
 
   /// Record a payment of [amountPaise] (> 0) by [method]. Appends a credit
   /// ledger entry (negative amount, per the CHECK constraint) that reduces the
@@ -26,6 +37,7 @@ class PaymentService {
     String? note,
     String? date,
   }) async {
+    requirePermission(actor, Perm.paymentRecord);
     if (amountPaise <= 0) {
       throw ArgumentError('A payment must be greater than zero.');
     }
@@ -44,6 +56,7 @@ class PaymentService {
             createdAt: now,
             updatedAt: now,
             note: Value(note),
+            staffId: Value(actor.staffId),
           ));
 
       await _db.into(_db.ledgerEntries).insert(LedgerEntriesCompanion.insert(
@@ -57,6 +70,7 @@ class PaymentService {
             createdAt: now,
             sourceId: Value(paymentId),
             note: Value(note),
+            staffId: Value(actor.staffId),
           ));
     });
 

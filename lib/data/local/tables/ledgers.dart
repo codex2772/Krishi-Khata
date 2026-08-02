@@ -9,6 +9,12 @@ import 'package:drift/drift.dart';
 //
 // Immutability is also enforced server-side: these tables get only INSERT+SELECT
 // RLS policies in Postgres (see supabase/migrations), so UPDATE/DELETE are denied.
+//
+// ATTRIBUTION: each ledger row carries `staff_id` — who performed the act that
+// produced it. Because the row can never be updated, attribution here is
+// immutable for free: that is the whole reason to put it on the ledger rather
+// than only on the document. Null means no staff was configured (single-user
+// shop), which is a distinct state from "we do not know who".
 
 /// Khata (credit) ledger. Customer outstanding = Σ debit − Σ credit.
 class LedgerEntries extends Table {
@@ -34,6 +40,10 @@ class LedgerEntries extends Table {
   TextColumn get sourceType => text().named('source_type')();
   TextColumn get sourceId => text().named('source_id').nullable()();
   TextColumn get note => text().nullable()();
+
+  /// Who performed this — sold on credit, took the payment, made the
+  /// correction. Immutable, because the row is (see the file header).
+  TextColumn get staffId => text().named('staff_id').nullable()();
 
   /// Write timestamp only. No updated_at: rows are immutable.
   TextColumn get createdAt => text().named('created_at')();
@@ -68,6 +78,9 @@ class StockMovements extends Table {
   /// 'other'. Structured rather than buried in [note], because an inspector
   /// asking where 50 kg went needs a reason, not a sentence. Null otherwise.
   TextColumn get reason => text().nullable()();
+
+  /// Who moved this stock — the inspector's other question after "why".
+  TextColumn get staffId => text().named('staff_id').nullable()();
 
   TextColumn get createdAt => text().named('created_at')();
 
@@ -105,6 +118,9 @@ class SupplierLedgerEntries extends Table {
   TextColumn get sourceType => text().named('source_type')();
   TextColumn get sourceId => text().named('source_id').nullable()();
   TextColumn get note => text().nullable()();
+
+  /// Who bought on credit / paid the distributor.
+  TextColumn get staffId => text().named('staff_id').nullable()();
 
   /// Write timestamp only. No updated_at: rows are immutable.
   TextColumn get createdAt => text().named('created_at')();

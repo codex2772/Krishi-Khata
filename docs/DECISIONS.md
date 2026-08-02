@@ -536,3 +536,159 @@ row cannot be altered through the app's credentials**. Two practical consequence
   starts emitting ledger UPDATEs. The client-side `AppendOnlyGuard` remains the
   component that makes such a bug loud, and is therefore not redundant with RLS —
   the two do different jobs.
+
+## 24. Staff roles: what the DATABASE refuses vs what the UI merely hides
+**Decided and measured 2026-08-02.** The brief for this slice named the trap
+directly: *"a UI-only check is cosmetic — a biller with a sync session could
+still read khata off the sync stream."* That is exactly right, and it is why the
+answer has three layers, not one.
+
+### The three layers, and what each is actually worth
+
+| Layer | Where | Stops | Worth |
+|---|---|---|---|
+| Section gating + hidden controls | `AppShell`, screens | Mistakes | Nothing against a modified client |
+| `requirePermission` in services | `core/auth/permissions.dart` | Bugs, and every write on an **offline** device | An in-process check — see "Offline" below |
+| **RLS + sync-rule buckets** | `supabase/migrations/0005`, `powersync/sync_rules.yaml` | Everything, including a hand-rolled HTTP client | The only real boundary |
+
+Only the third survives someone who stops using our app. The first two exist
+because they are the only ones that exist *offline*, and because a shopkeeper's
+biller should not have to be refused by a server to be told "not you".
+
+### At the DATABASE level, per default role
+
+`role_permissions` is a store-scoped, synced table (CLAUDE.md §8 — the matrix is
+data, and a shop edits it). `store_user_permissions` is a trigger-maintained
+projection of `store_users ⋈ role_permissions`; `has_perm(store, perm)` reads it,
+and every policy below asks that one question.
+
+| | owner | biller | viewer |
+|---|---|---|---|
+| `sales`, `sale_items` write | ✅ | ✅ | ❌ |
+| `ledger_entries` INSERT `debit` | ✅ | ✅ | ❌ |
+| `ledger_entries` INSERT `credit` (payment) | ✅ | **❌** | ❌ |
+| `ledger_entries` INSERT `adjustment` (reversal) | ✅ | **❌** | ❌ |
+| `ledger_entries` INSERT `opening` | ✅ | ❌ | ❌ |
+| `ledger_entries` / `payments` SELECT | ✅ | ✅ | **✅ (see below)** |
+| `payments` write | ✅ | **❌** | ❌ |
+| `stock_movements` INSERT `purchase_in` | ✅ | ✅ | ❌ |
+| `stock_movements` INSERT `write_off` | ✅ | **❌** | ❌ |
+| `settings`, `licenses` write | ✅ | ❌ | ❌ |
+| `role_permissions`, `staff` write | ✅ | ❌ | ❌ |
+| ANY `UPDATE`/`DELETE` on the ledgers | ❌ | ❌ | ❌ |
+
+The three bolded refusals are the role. A biller sells on credit all day and
+cannot mark one rupee of it collected.
+
+Note the granularity: a biller may write to `ledger_entries` and to
+`stock_movements` — the refusal is keyed on the **row's own `type`**, via
+`ledger_entry_perm(type)` / `stock_movement_perm(type)` in the policy's `WITH
+CHECK`. Table-level grants could not express "sell on credit but never take
+payment", because both are rows in the same table.
+
+### Where the database is deliberately MORE permissive than the UI
+
+**A viewer holds `reports.view` and not `khata.view`.** In the app that means no
+Khata section at all — "reports only", as specified. At the database level they
+can still `SELECT ledger_entries`, because the outstanding, aging and collections
+reports **are** those rows read a particular way (§10: reports are read-models,
+not stored tables). There is no aggregate the server could hand them instead.
+
+This is a real divergence and we are not going to describe it as anything else. A
+shop that wants a role genuinely barred from the khata revokes `reports.view`
+too; the rows then stop arriving, and those reports go empty for that role. The
+native suite asserts both halves — a viewer's read succeeds, and a role stripped
+of both permissions receives **zero** ledger rows over the sync stream.
+
+### The sync stream is a second door, and it needed its own lock
+
+PowerSync's replicator connects to Postgres as a privileged user and **does not
+go through RLS**. So RLS alone would have left the exact hole the brief named.
+`powersync/sync_rules.yaml` therefore splits the khata-bearing tables into their
+own permission-scoped buckets, whose parameter query reads
+`store_user_permissions`.
+
+Two things that cost real time and are worth recording:
+
+- **A parameter query cannot express "or".** `permission IN ('khata.view',
+  'reports.view')` is rejected outright — *"list not supported here"* — and takes
+  the whole replicator down, so the failure mode is a dead sync service, not a
+  permissive one. The fix is two bucket definitions carrying the same rows, one
+  per permission. Overlapping buckets are fine; a client in both gets each row
+  once.
+- **Parameter queries read a single table**, which is why the
+  `store_user_permissions` projection exists at all rather than a join in the
+  rule. It is derived and rebuildable (`rebuild_store_user_permissions()`), so it
+  is a cache, not a second source of truth — the same discipline §4 applies to
+  ledger balances.
+
+### Offline: what "enforcement" honestly means with no server
+
+A shop laptop with no backend configured is a supported, normal way to run this
+app (§9: the sign-in gate is dismissible; the local DB is the source of truth).
+There is no server there to refuse anything. So, plainly:
+
+- **Offline, role enforcement is local PIN gating and in-process permission
+  checks. It is not a security boundary.** Anyone with the laptop and a SQLite
+  browser can read and write the file directly. We are not going to pretend
+  otherwise, and the role-matrix screen says so on the screen itself
+  (`roleMatrixOfflineNote`).
+- What it *does* buy, which is what the shopkeeper actually asked for: the wrong
+  person cannot take a payment by accident, and every row says who wrote it.
+- PINs are PBKDF2-HMAC-SHA256 with a per-staff salt (100k iterations,
+  `core/auth/pin_hasher.dart`). That protects the PIN at rest; it does not make a
+  4-digit PIN strong, and nothing could.
+- The moment the device syncs, the server applies the same matrix — and a write
+  the local check let through but the policy refuses is rejected on upload.
+
+### One cloud session, several people: the shared-laptop reality
+
+`SessionController` owns the **cloud** session (Supabase + PowerSync).
+`StaffSession` owns the **local** one (who is at the counter). They are separate
+on purpose: a shop switches staff twenty times a day and signs into Supabase
+approximately never, so coupling them would mean a full sign-out/sign-in cycle
+per bill — the thing the brief explicitly ruled out.
+
+The consequence has to be stated: **on a shared laptop the server sees the
+laptop's role, not the PIN-switched one.** If the machine is signed in as the
+owner's cloud account, a PIN-switched biller's writes reach Postgres with owner
+rights, and only the local check stopped them. Server-side role enforcement is
+therefore real **per cloud account**, which means:
+
+- Give each staff member who needs their own privileges their own Supabase login
+  and their own `store_users` row (link it via `staff.auth_user_id`). Then both
+  halves agree.
+- A single shared login is a deliberate trade: fast switching and honest
+  attribution, with local-only gating. Fine for one counter in one room; not fine
+  for a device you would not hand the owner's password to.
+
+### Attribution
+
+Every sale, payment, write-off, purchase and ledger row carries `staff_id`.
+
+- On the three append-only ledgers it is immutable for free — those rows can
+  never be updated at all.
+- On the mutable documents (`sales`, `payments`, `purchases`,
+  `supplier_payments`) a trigger makes it **write-once**: setting it on a row that
+  had none is allowed (a shop adopting staff mid-season), changing it is not. Not
+  even an owner may rewrite who rang up a bill; the native suite asserts the
+  refusal and that unrelated edits to the same row still work.
+- `NULL` means **no staff was configured**, not "unknown person". A shop that
+  never opens the Staff screen keeps running exactly as before — every permission
+  answers yes, no lock screen appears, and rows carry no name. That path is
+  covered by its own tests, because not breaking it is a requirement.
+- Surfaced on the customer statement (`recordedBy`) and as a column in the day
+  book, which is where "who took that ₹4,000 on Tuesday" actually gets asked.
+
+### Two bugs this slice found by running things
+
+- `WITH deleted AS (DELETE …) INSERT … ON CONFLICT DO NOTHING` **silently
+  produces an empty table.** Every sub-statement of a data-modifying CTE sees the
+  same snapshot, so the INSERT's conflict arbiter still sees the rows the DELETE
+  is removing and skips all of them. The projection functions are plpgsql with
+  sequential statements for this reason, with the explanation inline so the
+  tempting rewrite does not come back.
+- `tools/local-backend/setup.sh` applied **only `0001_init.sql`**, so the local
+  stack had been running behind the repo. It now replays the whole migration
+  folder in order on every run, and every migration was made re-appliable
+  (`drop policy if exists` before each `create policy`) to allow that.

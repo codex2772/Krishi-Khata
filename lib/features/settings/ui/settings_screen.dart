@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/config/config_keys.dart';
 import '../../../core/config/locale_controller.dart';
@@ -11,6 +12,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
 import '../../backup/ui/restore_screen.dart';
 import '../../licences/ui/licence_list_screen.dart';
+import '../../staff/ui/staff_list_screen.dart';
 
 /// Runtime configuration, all of it read from / written to the `settings` table
 /// (CLAUDE.md §8 — nothing here is hardcoded). Hosts the language toggle, the
@@ -174,16 +176,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final staffSession = AppScope.of(context).staffSession;
+
+    // Settings stays reachable for everyone, because the language toggle lives
+    // here and a biller who cannot read English needs it. Everything that
+    // changes how the shop's money is computed is gated, and the same gates
+    // exist server-side on `settings` (settings.manage in migration 0005).
+    final canConfigure = staffSession.can(Perm.settingsManage);
+    final canRestore = staffSession.can(Perm.backupRestore);
+    final canManageStaff = staffSession.can(Perm.staffManage);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.navSettings),
         actions: [
-          TextButton(
-            key: const Key('settings-save'),
-            onPressed: _save,
-            child: Text(l10n.kbdSave),
-          ),
+          if (canConfigure)
+            TextButton(
+              key: const Key('settings-save'),
+              onPressed: _save,
+              child: Text(l10n.kbdSave),
+            ),
         ],
       ),
       body: ListView(
@@ -210,6 +222,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onSelectionChanged: (s) =>
                 _setLanguage(s.first.isEmpty ? null : s.first),
           ),
+          if (canManageStaff) ...[
+            _Section(title: l10n.staffSection),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const Key('settings-open-staff'),
+                icon: const Icon(Icons.badge_outlined, size: 18),
+                label: Text(l10n.staffManageAction),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => const StaffListScreen()),
+                ),
+              ),
+            ),
+          ],
+          if (!canConfigure) ...[
+            const SizedBox(height: AppDimens.l),
+            Text(l10n.permissionDeniedGeneric,
+                key: const Key('settings-read-only-note'),
+                style: theme.textTheme.bodySmall),
+          ],
+          if (canConfigure) ...[
           _Section(title: l10n.settingsSectionBilling),
           SegmentedButton<String>(
             key: const Key('settings-scheme'),
@@ -320,22 +354,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-          _Section(title: l10n.settingsSectionRestore),
-          Text(l10n.settingsRestoreNote, style: theme.textTheme.bodySmall),
-          const SizedBox(height: AppDimens.s),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              key: const Key('settings-open-restore'),
-              icon: const Icon(Icons.restore, size: 18),
-              label: Text(l10n.restoreOpen),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => RestoreScreen(session: widget.session),
+          ],
+          if (canRestore) ...[
+            _Section(title: l10n.settingsSectionRestore),
+            Text(l10n.settingsRestoreNote, style: theme.textTheme.bodySmall),
+            const SizedBox(height: AppDimens.s),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const Key('settings-open-restore'),
+                icon: const Icon(Icons.restore, size: 18),
+                label: Text(l10n.restoreOpen),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => RestoreScreen(session: widget.session),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
+          if (canConfigure) ...[
           _Section(title: l10n.settingsSectionFco),
           Text(l10n.settingsFcoNote, style: theme.textTheme.bodySmall),
           const SizedBox(height: AppDimens.s),
@@ -379,6 +417,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               helperMaxLines: 2,
             ),
           ),
+          ],
           _Section(title: l10n.settingsSectionSync),
           _SyncStatus(session: widget.session),
           const SizedBox(height: AppDimens.xl),

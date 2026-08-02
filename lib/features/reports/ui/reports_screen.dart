@@ -274,6 +274,7 @@ class _DayBookView extends StatelessWidget {
             l10n.colType,
             l10n.colReference,
             l10n.colParty,
+            l10n.staffColumn,
             l10n.colCash,
             l10n.colCredit,
             l10n.colTotal,
@@ -284,12 +285,14 @@ class _DayBookView extends StatelessWidget {
               r.kind == DayBookKind.sale ? l10n.kindSale : l10n.kindPayment,
               r.reference,
               r.party.isEmpty ? l10n.walkInCustomer : r.party,
+              r.staffName,
               Money(r.cashPaise).format(symbol: false),
               Money(r.creditPaise).format(symbol: false),
               Money(r.totalPaise).format(symbol: false),
             ],
           [
             l10n.totalsLabel,
+            '',
             '',
             '',
             '',
@@ -308,6 +311,7 @@ class _DayBookView extends StatelessWidget {
               KHeaderCell(l10n.colType, width: 84),
               KHeaderCell(l10n.colReference, width: 150),
               KHeaderCell(l10n.colParty),
+              KHeaderCell(l10n.staffColumn, width: 96),
               KHeaderCell(l10n.colCash, width: 120, align: TextAlign.right),
               KHeaderCell(l10n.colCredit, width: 120, align: TextAlign.right),
             ]),
@@ -327,6 +331,13 @@ class _DayBookView extends StatelessWidget {
                         width: 150),
                     kCell(Text(r.party.isEmpty ? l10n.walkInCustomer : r.party,
                         overflow: TextOverflow.ellipsis)),
+                    kCell(
+                        Text(
+                            r.staffName.isEmpty
+                                ? l10n.attributionUnknown
+                                : r.staffName,
+                            overflow: TextOverflow.ellipsis),
+                        width: 96),
                     kCell(
                         AmountText(Money(r.cashPaise),
                             tone: AmountTone.received),

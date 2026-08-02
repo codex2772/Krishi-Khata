@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'bootstrap.dart';
 import 'core/auth/session_controller.dart';
+import 'core/auth/staff_session.dart';
 import 'core/config/env.dart';
 import 'core/config/locale_controller.dart';
 import 'core/platform/export_folder.dart';
@@ -21,6 +22,7 @@ import 'features/suppliers/data/supplier_payment_service.dart';
 import 'features/suppliers/data/supplier_repository.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
+import 'features/staff/data/staff_repository.dart';
 import 'features/billing/data/batch_repository.dart';
 import 'features/billing/data/billing_service.dart';
 import 'features/billing/data/customer_repository.dart';
@@ -72,6 +74,15 @@ Future<void> main() async {
   final config = await bootstrapConfig(db, storeId);
   final localeController = await LocaleController.load(config);
 
+  // Staff + roles. `bootstrapRoles` seeds the placeholder matrix but creates no
+  // staff, so a shop that has never opened the Staff screen still runs exactly
+  // as before: `staffSession.isConfigured` is false, every permission answers
+  // true, and rows carry a null `staff_id`.
+  final staff = StaffRepository(db, storeId: storeId);
+  final roles = await bootstrapRoles(db, storeId);
+  final staffSession = StaffSession(staff: staff, roles: roles);
+  await staffSession.load();
+
   // Backups land in Documents/Krishi Khata Backups unless Settings overrides
   // the folder. Deliberately independent of sync and sign-in: this is the
   // safety net for a shop that never connects (docs/DECISIONS.md §9).
@@ -103,21 +114,30 @@ Future<void> main() async {
     session: session,
     localeController: localeController,
     products: ProductRepository(db, storeId: storeId),
-    stock: StockService(db, storeId: storeId),
-    billing: BillingService(db, storeId: storeId, config: config),
+    // Every service that appends to a ledger takes the staff session as its
+    // Actor, so the permission check and the attribution both happen at the
+    // write — not in the widget that called it.
+    stock: StockService(db, storeId: storeId, actor: staffSession),
+    billing: BillingService(
+        db, storeId: storeId, config: config, actor: staffSession),
     customers: CustomerRepository(db, storeId: storeId),
     batches: BatchRepository(db, storeId: storeId),
     khata: KhataRepository(db, storeId: storeId),
-    ledger: LedgerRepository(db, storeId: storeId),
-    payments: PaymentService(db, storeId: storeId),
+    ledger: LedgerRepository(db, storeId: storeId, actor: staffSession),
+    payments: PaymentService(db, storeId: storeId, actor: staffSession),
     collections: CollectionsRepository(db, storeId: storeId),
     licences: LicenceRepository(db, storeId: storeId),
     suppliers: SupplierRepository(db, storeId: storeId),
-    supplierLedger: SupplierLedgerRepository(db, storeId: storeId),
-    supplierPayments: SupplierPaymentService(db, storeId: storeId),
+    supplierLedger:
+        SupplierLedgerRepository(db, storeId: storeId, actor: staffSession),
+    supplierPayments:
+        SupplierPaymentService(db, storeId: storeId, actor: staffSession),
     reports: ReportsRepository(db, storeId: storeId),
     backup: backup,
     restore: restore,
     exporter: ReportExporter(exportFolder),
+    staff: staff,
+    roles: roles,
+    staffSession: staffSession,
   ));
 }

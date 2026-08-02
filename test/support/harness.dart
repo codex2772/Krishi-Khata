@@ -24,6 +24,10 @@ import 'package:krishi_khata/features/suppliers/data/supplier_repository.dart';
 import 'package:krishi_khata/features/reports/data/report_exporter.dart';
 import 'package:krishi_khata/features/reports/data/reports_repository.dart';
 import 'package:krishi_khata/core/platform/export_folder.dart';
+import 'package:krishi_khata/core/auth/permissions.dart';
+import 'package:krishi_khata/core/auth/staff_session.dart';
+import 'package:krishi_khata/features/staff/data/role_repository.dart';
+import 'package:krishi_khata/features/staff/data/staff_repository.dart';
 import 'package:krishi_khata/l10n/app_localizations.dart';
 
 /// A fully-wired store over an in-memory Drift DB (no PowerSync), for service and
@@ -50,6 +54,9 @@ class Harness {
   final BackupService backup;
   final RestoreService restore;
   final ReportExporter exporter;
+  final StaffRepository staff;
+  final RoleRepository roles;
+  final StaffSession staffSession;
 
   Harness(
     this.db,
@@ -72,12 +79,41 @@ class Harness {
     this.backup,
     this.restore,
     this.exporter,
+    this.staff,
+    this.roles,
+    this.staffSession,
   );
+
+  /// Add a staff member and make them the one acting. Returns their id.
+  ///
+  /// The first call flips the harness out of single-user mode, so a test that
+  /// never calls it exercises exactly the pre-staff behaviour — which is the
+  /// point: every test written before this feature still runs unchanged.
+  Future<String> signInAs({
+    required String name,
+    required String role,
+    String? pin,
+  }) async {
+    final id = await staff.create(
+      StaffDraft(name: name, role: role),
+      pin: pin,
+    );
+    final result = await staffSession.signIn(staffId: id, pin: pin);
+    if (!result.isOk) {
+      throw StateError('Test sign-in failed: ${result.failure}');
+    }
+    return id;
+  }
 
   Future<void> close() => db.close();
 }
 
-Future<Harness> newHarness({String? scheme}) async {
+/// A fully-wired store over an in-memory Drift DB.
+///
+/// [actor] lets a service-level test pin who is acting without going through the
+/// roster — handy for asserting that a permission is enforced at the write.
+/// It defaults to [SingleUserActor], the behaviour every pre-staff test expects.
+Future<Harness> newHarness({String? scheme, Actor? actor}) async {
   final db = openLocalDatabase(); // in-memory, Drift schema, guard installed
   final storeId = await ensureLocalStore(db);
   final config = await bootstrapConfig(db, storeId);
@@ -85,23 +121,31 @@ Future<Harness> newHarness({String? scheme}) async {
     await config.setString(ConfigKeys.gstScheme, scheme);
   }
   final folder = ExportFolder(config: config);
+  final staff = StaffRepository(db, storeId: storeId);
+  final roles = await bootstrapRoles(db, storeId);
+  final staffSession = StaffSession(staff: staff, roles: roles);
+  await staffSession.load();
+  // Services follow whoever the test names; with none named they follow the
+  // live staff session, which is single-user until a test signs somebody in.
+  final acting = actor ?? staffSession;
+
   return Harness(
     db,
     storeId,
     config,
     ProductRepository(db, storeId: storeId),
-    StockService(db, storeId: storeId),
-    BillingService(db, storeId: storeId, config: config),
+    StockService(db, storeId: storeId, actor: acting),
+    BillingService(db, storeId: storeId, config: config, actor: acting),
     CustomerRepository(db, storeId: storeId),
     BatchRepository(db, storeId: storeId),
     KhataRepository(db, storeId: storeId),
-    LedgerRepository(db, storeId: storeId),
-    PaymentService(db, storeId: storeId),
+    LedgerRepository(db, storeId: storeId, actor: acting),
+    PaymentService(db, storeId: storeId, actor: acting),
     CollectionsRepository(db, storeId: storeId),
     LicenceRepository(db, storeId: storeId),
     SupplierRepository(db, storeId: storeId),
-    SupplierLedgerRepository(db, storeId: storeId),
-    SupplierPaymentService(db, storeId: storeId),
+    SupplierLedgerRepository(db, storeId: storeId, actor: acting),
+    SupplierPaymentService(db, storeId: storeId, actor: acting),
     ReportsRepository(db, storeId: storeId),
     BackupService(db, config: config, storeId: storeId, folder: folder),
     RestoreService(
@@ -110,6 +154,9 @@ Future<Harness> newHarness({String? scheme}) async {
             BackupService(db, config: config, storeId: storeId, folder: folder),
         databasePath: null),
     ReportExporter(folder),
+    staff,
+    roles,
+    staffSession,
   );
 }
 
@@ -179,6 +226,9 @@ Widget _scope(Harness h, Widget child) => AppScope(
       backup: h.backup,
       restore: h.restore,
       exporter: h.exporter,
+      staff: h.staff,
+      roles: h.roles,
+      staffSession: h.staffSession,
       child: child,
     );
 

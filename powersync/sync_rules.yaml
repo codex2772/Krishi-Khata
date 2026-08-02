@@ -1,10 +1,28 @@
 # PowerSync sync rules — what each authenticated user's device syncs.
-# One bucket per store the user belongs to (multi-store-ready; single-store
-# today). `local_counters` is intentionally NOT here — it is a device-local,
-# non-synced table (CLAUDE.md §10).
 #
-# request.user_id() is the JWT subject (the Supabase auth user id), matched
-# against store_users on the server.
+# TWO kinds of bucket, and the split is the point:
+#
+#   by_store        — everything membership alone entitles you to.
+#   khata_by_store  — the credit ledger and the collections against it, sent
+#                     ONLY to users whose role holds `khata.view`.
+#
+# Why the second bucket exists: RLS protects the REST endpoint, but PowerSync's
+# replication connects as a privileged user and does NOT go through RLS. The
+# sync stream is therefore a second, independent door onto the same rows, and
+# gating it is the only thing that stops a role from reading khata off the
+# stream. See docs/DECISIONS.md §24.
+#
+# `store_user_permissions` is the trigger-maintained projection of
+# store_users ⋈ role_permissions (supabase/migrations/0005). Parameter queries
+# read a single table, so the projection is what makes a permission-scoped
+# bucket expressible at all.
+#
+# `local_counters` is intentionally NOT synced — it is device-local
+# (CLAUDE.md §10). Neither is `store_user_permissions` itself: it is server-side
+# plumbing, and the device resolves permissions from the `role_permissions`
+# matrix it already has.
+#
+# request.user_id() is the JWT subject (the Supabase auth user id).
 
 bucket_definitions:
   by_store:
@@ -22,9 +40,45 @@ bucket_definitions:
       - SELECT * FROM purchase_items  WHERE store_id = bucket.store_id
       - SELECT * FROM sales           WHERE store_id = bucket.store_id
       - SELECT * FROM sale_items      WHERE store_id = bucket.store_id
-      - SELECT * FROM payments        WHERE store_id = bucket.store_id
       - SELECT * FROM supplier_payments WHERE store_id = bucket.store_id
-      - SELECT * FROM ledger_entries  WHERE store_id = bucket.store_id
       - SELECT * FROM supplier_ledger_entries WHERE store_id = bucket.store_id
       - SELECT * FROM stock_movements WHERE store_id = bucket.store_id
       - SELECT * FROM settings        WHERE store_id = bucket.store_id
+      # The roster and the role matrix. Both go to every member's device: the
+      # device has to render "who am I" and resolve permissions with no network.
+      # NOTE this includes the PIN hashes, deliberately — a shared shop laptop
+      # must be able to authenticate any staff member fully offline, which is
+      # impossible if the credential lives only on the server. They are
+      # PBKDF2-stretched for exactly this reason (core/auth/pin_hasher.dart).
+      - SELECT * FROM staff           WHERE store_id = bucket.store_id
+      - SELECT * FROM role_permissions WHERE store_id = bucket.store_id
+
+  # Khata is permission-scoped, not membership-scoped.
+  #
+  # TWO buckets carrying the SAME rows, one per permission that entitles you to
+  # them, because a parameter query cannot express "or". `IN ('khata.view',
+  # 'reports.view')` is rejected outright by the service ("list not supported
+  # here") and takes the whole replicator down with it — found by running it,
+  # not by reading the docs. Overlapping buckets are fine: a client in both
+  # receives each row once.
+  #
+  # `reports.view` entitles you to these rows for the reason the
+  # `ledger_entries` SELECT policy says: the outstanding/aging reports ARE these
+  # rows read a particular way. A role holding NEITHER permission matches no
+  # bucket, and the khata never reaches their device at all — which is the hole
+  # this whole split exists to close. See docs/DECISIONS.md §24.
+  khata_by_store:
+    parameters: >
+      SELECT store_id FROM store_user_permissions
+      WHERE user_id = request.user_id() AND permission = 'khata.view'
+    data:
+      - SELECT * FROM ledger_entries WHERE store_id = bucket.store_id
+      - SELECT * FROM payments       WHERE store_id = bucket.store_id
+
+  khata_for_reports_by_store:
+    parameters: >
+      SELECT store_id FROM store_user_permissions
+      WHERE user_id = request.user_id() AND permission = 'reports.view'
+    data:
+      - SELECT * FROM ledger_entries WHERE store_id = bucket.store_id
+      - SELECT * FROM payments       WHERE store_id = bucket.store_id

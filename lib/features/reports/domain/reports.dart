@@ -136,6 +136,7 @@ class DayBookRow {
     required this.cashPaise,
     required this.creditPaise,
     this.method,
+    this.staffName = '',
   });
 
   final DayBookKind kind;
@@ -154,6 +155,11 @@ class DayBookRow {
   final int creditPaise;
 
   final String? method;
+
+  /// Who rang up the sale or took the payment. Empty when the shop has no staff
+  /// configured, or when the row predates staff being added — the day book says
+  /// nothing rather than guessing.
+  final String staffName;
 
   int get totalPaise => cashPaise + creditPaise;
 }

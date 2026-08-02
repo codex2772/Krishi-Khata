@@ -265,7 +265,17 @@ create index if not exists idx_stock_batch          on stock_movements (batch_id
 -- ---------------------------------------------------------------------------
 -- Row-Level Security
 -- ---------------------------------------------------------------------------
+-- Every policy below is dropped before it is created, so this file can be
+-- re-applied over a live database. `tools/local-backend/setup.sh` replays the
+-- whole migration folder in order on every run; a migration that cannot be
+-- replayed makes that impossible and is how the local stack silently drifted
+-- behind the repo once already.
+--
+-- NOTE the blanket member policies here are REPLACED by role-aware ones in
+-- 0005. Replaying the folder in order lands on 0005's version, which is the
+-- correct end state.
 alter table store_users enable row level security;
+drop policy if exists store_users_self on store_users;
 create policy store_users_self on store_users
   for select using (user_id = auth.uid());
 
@@ -278,6 +288,7 @@ begin
     'purchases','purchase_items','sales','sale_items','payments','settings'
   ] loop
     execute format('alter table %I enable row level security;', t);
+    execute format('drop policy if exists %1$s_rw on %1$I;', t);
     execute format($f$
       create policy %1$s_rw on %1$I
       for all
@@ -289,6 +300,7 @@ end $$;
 
 -- stores: keyed on the row's own id.
 alter table stores enable row level security;
+drop policy if exists stores_rw on stores;
 create policy stores_rw on stores
   for all
   using (public.is_store_member(id))
@@ -301,6 +313,8 @@ declare t text;
 begin
   foreach t in array array['ledger_entries','stock_movements'] loop
     execute format('alter table %I enable row level security;', t);
+    execute format('drop policy if exists %1$s_select on %1$I;', t);
+    execute format('drop policy if exists %1$s_insert on %1$I;', t);
     execute format($f$
       create policy %1$s_select on %1$I
       for select using (public.is_store_member(store_id));

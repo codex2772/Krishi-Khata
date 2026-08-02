@@ -110,6 +110,10 @@ SELECT
   // --- Day book -------------------------------------------------------------
 
   /// Every sale and collection in [range], oldest first, with totals.
+  ///
+  /// Each row names the staff member who performed it. That join is the reason
+  /// a shopkeeper wants staff tracking at all: the day book is where "who took
+  /// that ₹4,000 on Tuesday" gets answered.
   Future<DayBookSummary> dayBook(DateRange range) async {
     final sales = await _db.customSelect(
       '''
@@ -117,9 +121,11 @@ SELECT s.sale_date AS date, s.invoice_no AS reference,
        COALESCE(c.name, '') AS party,
        s.amount_paid_paise AS cash,
        (s.payable_paise - s.amount_paid_paise) AS credit,
-       s.payment_type AS method
+       s.payment_type AS method,
+       COALESCE(st.name, '') AS staff_name
 FROM sales s
 LEFT JOIN customers c ON c.id = s.customer_id
+LEFT JOIN staff st ON st.id = s.staff_id
 WHERE s.store_id = ? AND s.deleted_at IS NULL
   AND s.sale_date >= ? AND s.sale_date <= ?
 ORDER BY s.sale_date, s.created_at
@@ -129,16 +135,18 @@ ORDER BY s.sale_date, s.created_at
         Variable<String>(range.from),
         Variable<String>(range.to),
       ],
-      readsFrom: {_db.sales, _db.customers},
+      readsFrom: {_db.sales, _db.customers, _db.staff},
     ).get();
 
     final payments = await _db.customSelect(
       '''
 SELECT p.payment_date AS date, p.method AS method,
        COALESCE(c.name, '') AS party,
-       p.amount_paise AS cash
+       p.amount_paise AS cash,
+       COALESCE(st.name, '') AS staff_name
 FROM payments p
 LEFT JOIN customers c ON c.id = p.customer_id
+LEFT JOIN staff st ON st.id = p.staff_id
 WHERE p.store_id = ? AND p.deleted_at IS NULL
   AND p.payment_date >= ? AND p.payment_date <= ?
 ORDER BY p.payment_date, p.created_at
@@ -148,7 +156,7 @@ ORDER BY p.payment_date, p.created_at
         Variable<String>(range.from),
         Variable<String>(range.to),
       ],
-      readsFrom: {_db.payments, _db.customers},
+      readsFrom: {_db.payments, _db.customers, _db.staff},
     ).get();
 
     final rows = <DayBookRow>[
@@ -161,6 +169,7 @@ ORDER BY p.payment_date, p.created_at
           cashPaise: r.read<int>('cash'),
           creditPaise: r.read<int>('credit'),
           method: r.read<String>('method'),
+          staffName: r.read<String>('staff_name'),
         ),
       for (final r in payments)
         DayBookRow(
@@ -171,6 +180,7 @@ ORDER BY p.payment_date, p.created_at
           cashPaise: r.read<int>('cash'),
           creditPaise: 0,
           method: r.read<String>('method'),
+          staffName: r.read<String>('staff_name'),
         ),
     ]..sort((a, b) => a.date.compareTo(b.date));
 

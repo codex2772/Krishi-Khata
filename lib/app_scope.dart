@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'core/auth/staff_session.dart';
 import 'core/config/config_service.dart';
 import 'data/local/database.dart';
 import 'features/billing/data/batch_repository.dart';
@@ -19,6 +20,8 @@ import 'features/suppliers/data/supplier_payment_service.dart';
 import 'features/suppliers/data/supplier_repository.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
+import 'features/staff/data/role_repository.dart';
+import 'features/staff/data/staff_repository.dart';
 
 /// Dependency holder for the current store, exposed to the widget tree. Keeps
 /// screens free of global singletons and trivially testable (wrap with a test
@@ -46,6 +49,9 @@ class AppScope extends InheritedWidget {
     required this.backup,
     required this.restore,
     required this.exporter,
+    required this.staff,
+    required this.roles,
+    required this.staffSession,
     required super.child,
   });
 
@@ -69,6 +75,14 @@ class AppScope extends InheritedWidget {
   final BackupService backup;
   final RestoreService restore;
   final ReportExporter exporter;
+  final StaffRepository staff;
+  final RoleRepository roles;
+
+  /// Who is at the counter and what they may do. Screens read
+  /// `AppScope.of(context).staffSession.can(Perm.x)` to gate their controls;
+  /// services take the same object as their [Actor] so the check also happens
+  /// at the write, not only in the widget.
+  final StaffSession staffSession;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -78,5 +92,7 @@ class AppScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(AppScope oldWidget) =>
-      db != oldWidget.db || storeId != oldWidget.storeId;
+      db != oldWidget.db ||
+      storeId != oldWidget.storeId ||
+      staffSession != oldWidget.staffSession;
 }

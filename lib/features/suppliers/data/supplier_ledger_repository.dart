@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/ids/id_generator.dart';
 import '../../../core/util/time.dart';
 import '../../../data/local/database.dart';
@@ -24,10 +25,17 @@ class SupplierStatementRow {
 /// INSERT, corrections are reversing entries, balances are derived by SUM. The
 /// two repositories never touch each other's table — see docs/DECISIONS.md §17.
 class SupplierLedgerRepository {
-  SupplierLedgerRepository(this._db, {required this.storeId});
+  SupplierLedgerRepository(
+    this._db, {
+    required this.storeId,
+    this.actor = const SingleUserActor(),
+  });
 
   final AppDatabase _db;
   final String storeId;
+
+  /// Who is writing. Mirrors the server's `supplier_ledger_perm(type)`.
+  final Actor actor;
 
   /// Live statement for a supplier, oldest first, so it reads like a paper
   /// bahi-khata down the page and ends at what the shop currently owes.
@@ -57,6 +65,7 @@ class SupplierLedgerRepository {
     String? date,
     String? note,
   }) {
+    requirePermission(actor, Perm.supplierPay);
     if (amountPaise <= 0) {
       throw ArgumentError('An opening payable must be > 0.');
     }
@@ -78,6 +87,7 @@ class SupplierLedgerRepository {
     String? note,
     String? date,
   }) {
+    requirePermission(actor, Perm.ledgerReverse);
     if (amountPaise == 0) {
       throw ArgumentError('An adjustment cannot be zero.');
     }
@@ -95,6 +105,7 @@ class SupplierLedgerRepository {
   /// original row is never touched; `source_id` points at what was reversed so
   /// the correction is traceable.
   Future<void> recordReversal(SupplierLedgerEntry original, {String? note}) {
+    requirePermission(actor, Perm.ledgerReverse);
     return append(
       supplierId: original.supplierId,
       type: SupplierLedgerType.adjustment,
@@ -130,6 +141,7 @@ class SupplierLedgerRepository {
           createdAt: nowIso(),
           sourceId: Value(sourceId),
           note: Value(note),
+          staffId: Value(actor.staffId),
         ));
   }
 }

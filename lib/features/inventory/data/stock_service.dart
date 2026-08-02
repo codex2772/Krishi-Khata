@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/ids/id_generator.dart';
 import '../../../core/money/quantity.dart';
 import '../../../core/util/time.dart';
@@ -59,10 +60,19 @@ class InventoryRow {
 }
 
 class StockService {
-  StockService(this._db, {required this.storeId});
+  StockService(
+    this._db, {
+    required this.storeId,
+    this.actor = const SingleUserActor(),
+  });
 
   final AppDatabase _db;
   final String storeId;
+
+  /// Who is moving the stock. Receiving stock, correcting a count and writing
+  /// stock off are three different permissions — a biller receives deliveries,
+  /// but only an owner may declare 50 kg destroyed.
+  final Actor actor;
 
   /// Record a purchase: creates the purchase, a batch + purchase_item per line,
   /// and a `purchase_in` movement per line. Returns the purchase id.
@@ -82,6 +92,7 @@ class StockService {
     int? amountPaidPaise,
     required List<StockInLine> lines,
   }) async {
+    requirePermission(actor, Perm.stockIn);
     return _db.transaction<String>(() async {
       final now = nowIso();
       final date = purchaseDate ?? todayDate();
@@ -119,6 +130,7 @@ class StockService {
             supplierInvoiceNo: Value(supplierInvoiceNo),
             paymentType: Value(paymentType),
             amountPaidPaise: Value(paid),
+            staffId: Value(actor.staffId),
           ));
 
       // The payable, appended to the supplier ledger (never a stored balance).
@@ -136,6 +148,7 @@ class StockService {
               createdAt: now,
               sourceId: Value(purchaseId),
               note: Value(supplierInvoiceNo),
+              staffId: Value(actor.staffId),
             ));
       }
 
@@ -190,6 +203,7 @@ class StockService {
   /// Bulk opening stock for onboarding. Each line optionally creates a batch and
   /// writes one `adjustment`/`opening` movement.
   Future<void> recordOpeningStock(List<OpeningStockLine> lines) async {
+    requirePermission(actor, Perm.stockIn);
     await _db.transaction(() async {
       final now = nowIso();
       final date = todayDate();
@@ -231,6 +245,7 @@ class StockService {
     required int qtyDeltaMilli,
     String? note,
   }) async {
+    requirePermission(actor, Perm.stockAdjust);
     await _appendMovement(
       productId: productId,
       batchId: batchId,
@@ -258,6 +273,7 @@ class StockService {
     String? note,
     String? date,
   }) async {
+    requirePermission(actor, Perm.stockWriteOff);
     if (qtyMilli <= 0) {
       throw ArgumentError('Write-off quantity must be greater than zero.');
     }
@@ -300,6 +316,7 @@ class StockService {
           sourceId: Value(sourceId),
           note: Value(note),
           reason: Value(reason),
+          staffId: Value(actor.staffId),
         ));
   }
 

@@ -27,6 +27,7 @@ create index if not exists idx_customer_followups_promise
   on customer_followups (promise_date);
 
 alter table customer_followups enable row level security;
+drop policy if exists customer_followups_rw on customer_followups;
 create policy customer_followups_rw on customer_followups
   for all
   using (public.is_store_member(store_id))

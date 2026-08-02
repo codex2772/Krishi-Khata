@@ -36,6 +36,9 @@ dependencies:
   supabase_flutter: ^2.16.0
 
   # Utilities.
+  # `crypto` was already in the graph transitively (supabase_flutter); promoted
+  # to a direct dep because we hash staff PINs with it (core/auth/pin_hasher).
+  crypto: ^3.0.0
   uuid: ^4.6.0
   path: ^1.9.0
   path_provider: ^2.1.6

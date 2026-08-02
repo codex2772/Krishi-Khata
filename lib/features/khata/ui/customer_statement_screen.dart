@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/auth/permissions.dart';
 import '../../../core/config/config_keys.dart';
 import '../../../core/money/money.dart';
 import '../../../core/platform/link_launcher.dart';
@@ -58,30 +59,44 @@ class CustomerStatementScreen extends StatelessWidget {
           _OutstandingHeader(customer: customer),
           _LedgerColumnHeader(l10n: l10n),
           Expanded(
-            child: StreamBuilder<List<StatementRow>>(
-              stream: scope.ledger.watchStatement(customer.id),
-              builder: (context, snap) {
-                final rows = snap.data ?? const <StatementRow>[];
-                if (snap.connectionState == ConnectionState.waiting &&
-                    !snap.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (rows.isEmpty) {
-                  return Center(child: Text(l10n.statementEmpty));
-                }
-                return ListView.builder(
-                  itemCount: rows.length,
-                  itemBuilder: (context, i) => _StatementTile(
-                    row: rows[i],
-                    onReverse: () => _confirmReverse(context, rows[i]),
-                  ),
+            // Who took each payment is the question a shopkeeper asks this
+            // screen when a figure looks wrong, so the names are loaded with
+            // the statement rather than looked up per row.
+            child: FutureBuilder<Map<String, String>>(
+              future: scope.staff.namesById(),
+              builder: (context, nameSnap) {
+                final staffNames =
+                    nameSnap.data ?? const <String, String>{};
+                return StreamBuilder<List<StatementRow>>(
+                  stream: scope.ledger.watchStatement(customer.id),
+                  builder: (context, snap) {
+                    final rows = snap.data ?? const <StatementRow>[];
+                    if (snap.connectionState == ConnectionState.waiting &&
+                        !snap.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (rows.isEmpty) {
+                      return Center(child: Text(l10n.statementEmpty));
+                    }
+                    return ListView.builder(
+                      itemCount: rows.length,
+                      itemBuilder: (context, i) => _StatementTile(
+                        row: rows[i],
+                        staffNames: staffNames,
+                        canReverse: scope.staffSession.can(Perm.ledgerReverse),
+                        onReverse: () => _confirmReverse(context, rows[i]),
+                      ),
+                    );
+                  },
                 );
               },
             ),
           ),
         ],
       ),
-      bottomNavigationBar: _RecordPaymentBar(customer: customer, l10n: l10n),
+      bottomNavigationBar: scope.staffSession.can(Perm.paymentRecord)
+          ? _RecordPaymentBar(customer: customer, l10n: l10n)
+          : null,
     );
   }
 
@@ -265,9 +280,16 @@ class _LedgerColumnHeader extends StatelessWidget {
 }
 
 class _StatementTile extends StatelessWidget {
-  const _StatementTile({required this.row, required this.onReverse});
+  const _StatementTile({
+    required this.row,
+    required this.onReverse,
+    required this.staffNames,
+    required this.canReverse,
+  });
   final StatementRow row;
   final VoidCallback onReverse;
+  final Map<String, String> staffNames;
+  final bool canReverse;
 
   @override
   Widget build(BuildContext context) {
@@ -282,10 +304,11 @@ class _StatementTile extends StatelessWidget {
         : (bal < 0 ? khata.received : theme.colorScheme.onSurfaceVariant);
 
     // A mistaken charge is corrected by a reversing entry, never an edit — so
-    // charges carry an undo; credits carry a quiet inflow marker.
+    // charges carry an undo; credits carry a quiet inflow marker. A role
+    // without `ledger.reverse` gets the marker without the undo.
     final marker = SizedBox(
       width: _kMarkW,
-      child: isCharge
+      child: isCharge && canReverse
           ? IconButton(
               tooltip: l10n.reverseEntry,
               icon: const Icon(Icons.undo, size: 15),
@@ -295,8 +318,15 @@ class _StatementTile extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
               onPressed: onReverse,
             )
-          : Icon(Icons.south_west, size: 14, color: khata.received),
+          : (isCharge
+              ? const SizedBox.shrink()
+              : Icon(Icons.south_west, size: 14, color: khata.received)),
     );
+
+    // Attribution. Absent for a row written before the shop had staff, and for
+    // one written by somebody since removed — in both cases the honest thing is
+    // to say nothing rather than invent a name.
+    final by = staffNames[e.staffId];
 
     return KGridRow(
       minHeight: 46,
@@ -309,8 +339,12 @@ class _StatementTile extends StatelessWidget {
             children: [
               Text(_entryLabel(l10n, e), style: theme.textTheme.titleSmall),
               Text(
-                [e.entryDate, if ((e.note ?? '').isNotEmpty) e.note!]
-                    .join('  ·  '),
+                [
+                  e.entryDate,
+                  if ((e.note ?? '').isNotEmpty) e.note!,
+                  if (by != null) l10n.recordedBy(by),
+                ].join('  ·  '),
+                key: Key('statement-line-${e.id}'),
                 style: theme.textTheme.bodySmall,
               ),
             ],

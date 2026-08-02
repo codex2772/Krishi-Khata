@@ -4,6 +4,13 @@ import 'package:drift/drift.dart';
 // corrected before finalisation), so they carry deleted_at. The *effects* of a
 // finalised document, however, live in the append-only ledgers (ledgers.dart)
 // and are never mutated — a correction appends a reversing ledger entry.
+//
+// ATTRIBUTION: every document here carries `staff_id` — who rang it up, took the
+// money, or received the stock. Nullable, because a shop with no staff
+// configured is still a supported (and the current default) way to run the app;
+// null means single-user mode, not "unknown person". Server-side a trigger
+// refuses to CHANGE a non-null staff_id, so attribution is write-once even on
+// these mutable documents (supabase/migrations/0005).
 
 class Purchases extends Table {
   @override
@@ -26,6 +33,9 @@ class Purchases extends Table {
   /// Paid to the distributor now; the remainder becomes a supplier debit.
   IntColumn get amountPaidPaise =>
       integer().named('amount_paid_paise').withDefault(const Constant(0))();
+
+  /// Who received this stock. Null = no staff configured (single-user shop).
+  TextColumn get staffId => text().named('staff_id').nullable()();
 
   TextColumn get createdAt => text().named('created_at')();
   TextColumn get updatedAt => text().named('updated_at')();
@@ -86,6 +96,9 @@ class Sales extends Table {
   /// auto-reconciled in MVP).
   TextColumn get posTxnId => text().named('pos_txn_id').nullable()();
 
+  /// Who rang up this bill. Null = no staff configured (single-user shop).
+  TextColumn get staffId => text().named('staff_id').nullable()();
+
   TextColumn get createdAt => text().named('created_at')();
   TextColumn get updatedAt => text().named('updated_at')();
   TextColumn get deletedAt => text().named('deleted_at').nullable()();
@@ -136,6 +149,10 @@ class Payments extends Table {
   TextColumn get method => text()();
   TextColumn get note => text().nullable()();
 
+  /// Who took this money. The most-asked attribution question in the shop —
+  /// surfaced on the customer statement and the day book.
+  TextColumn get staffId => text().named('staff_id').nullable()();
+
   TextColumn get createdAt => text().named('created_at')();
   TextColumn get updatedAt => text().named('updated_at')();
   TextColumn get deletedAt => text().named('deleted_at').nullable()();
@@ -161,6 +178,9 @@ class SupplierPayments extends Table {
   /// 'cash' | 'upi' | 'cheque' | 'bank'.
   TextColumn get method => text()();
   TextColumn get note => text().nullable()();
+
+  /// Who paid the distributor.
+  TextColumn get staffId => text().named('staff_id').nullable()();
 
   TextColumn get createdAt => text().named('created_at')();
   TextColumn get updatedAt => text().named('updated_at')();

@@ -61,6 +61,7 @@ create index if not exists idx_supplier_payments_supplier
 
 -- supplier_payments is an ordinary transaction table: full CRUD for members.
 alter table supplier_payments enable row level security;
+drop policy if exists supplier_payments_rw on supplier_payments;
 create policy supplier_payments_rw on supplier_payments
   for all
   using (public.is_store_member(store_id))
@@ -70,7 +71,9 @@ create policy supplier_payments_rw on supplier_payments
 -- update/delete policy, those operations are denied under RLS — immutability
 -- enforced by the database, not by convention.
 alter table supplier_ledger_entries enable row level security;
+drop policy if exists supplier_ledger_entries_select on supplier_ledger_entries;
 create policy supplier_ledger_entries_select on supplier_ledger_entries
   for select using (public.is_store_member(store_id));
+drop policy if exists supplier_ledger_entries_insert on supplier_ledger_entries;
 create policy supplier_ledger_entries_insert on supplier_ledger_entries
   for insert with check (public.is_store_member(store_id));

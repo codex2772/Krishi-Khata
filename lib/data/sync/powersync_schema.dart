@@ -98,6 +98,35 @@ const schema = Schema([
     Column.text('updated_at'),
     Column.text('deleted_at'),
   ]),
+  // Staff roster + local sign-in credential + the identity every ledger row is
+  // attributed to. NOT an account: the server reads roles from `store_users`.
+  Table('staff', [
+    Column.text('store_id'),
+    Column.text('name'),
+    Column.text('phone'),
+    Column.text('role'),
+    Column.integer('is_active'),
+    Column.text('pin_hash'),
+    Column.text('pin_salt'),
+    Column.text('auth_user_id'),
+    Column.text('created_at'),
+    Column.text('updated_at'),
+    Column.text('deleted_at'),
+  ], indexes: [
+    Index('staff_store', [IndexedColumn('store_id')]),
+  ]),
+  // The role → permission matrix as DATA (CLAUDE.md §8). The same rows the
+  // Postgres policies consult, so UI and server read one matrix.
+  Table('role_permissions', [
+    Column.text('store_id'),
+    Column.text('role'),
+    Column.text('permission'),
+    Column.text('created_at'),
+    Column.text('updated_at'),
+  ], indexes: [
+    Index('role_permissions_store_role',
+        [IndexedColumn('store_id'), IndexedColumn('role')]),
+  ]),
   Table('purchases', [
     Column.text('store_id'),
     Column.text('supplier_id'),
@@ -106,6 +135,7 @@ const schema = Schema([
     Column.integer('total_paise'),
     Column.text('payment_type'),
     Column.integer('amount_paid_paise'),
+    Column.text('staff_id'),
     Column.text('created_at'),
     Column.text('updated_at'),
     Column.text('deleted_at'),
@@ -137,6 +167,7 @@ const schema = Schema([
     Column.integer('payable_paise'),
     Column.integer('amount_paid_paise'),
     Column.text('pos_txn_id'),
+    Column.text('staff_id'),
     Column.text('created_at'),
     Column.text('updated_at'),
     Column.text('deleted_at'),
@@ -169,6 +200,7 @@ const schema = Schema([
     Column.integer('amount_paise'),
     Column.text('method'),
     Column.text('note'),
+    Column.text('staff_id'),
     Column.text('created_at'),
     Column.text('updated_at'),
     Column.text('deleted_at'),
@@ -182,13 +214,14 @@ const schema = Schema([
     Column.integer('amount_paise'),
     Column.text('method'),
     Column.text('note'),
+    Column.text('staff_id'),
     Column.text('created_at'),
     Column.text('updated_at'),
     Column.text('deleted_at'),
   ], indexes: [
     Index('supplier_payments_supplier', [IndexedColumn('supplier_id')]),
   ]),
-  // --- The THREE append-only ledgers: no updated_at, no deleted_at ---
+  // --- The append-only ledgers: no updated_at, no deleted_at ---
   Table('ledger_entries', [
     Column.text('store_id'),
     Column.text('customer_id'),
@@ -198,6 +231,7 @@ const schema = Schema([
     Column.text('source_type'),
     Column.text('source_id'),
     Column.text('note'),
+    Column.text('staff_id'),
     Column.text('created_at'),
   ], indexes: [
     Index('ledger_customer', [IndexedColumn('customer_id')]),
@@ -213,6 +247,7 @@ const schema = Schema([
     Column.text('source_type'),
     Column.text('source_id'),
     Column.text('note'),
+    Column.text('staff_id'),
     Column.text('created_at'),
   ], indexes: [
     Index('supplier_ledger_supplier', [IndexedColumn('supplier_id')]),
@@ -229,6 +264,7 @@ const schema = Schema([
     Column.text('source_id'),
     Column.text('note'),
     Column.text('reason'),
+    Column.text('staff_id'),
     Column.text('created_at'),
   ], indexes: [
     Index('stock_product', [IndexedColumn('product_id')]),

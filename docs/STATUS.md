@@ -12,18 +12,18 @@ here is reconstructed from memory.
 | Command | Result |
 |---|---|
 | `flutter analyze` | **No issues found!** (6.7s) |
-| `flutter test` | **270/270 passed** (was 229 before this work) |
-| `dart test test_native/` (live local backend) | **8/8 passed** — incl. both new tables |
-| `psql` against the local Postgres | 18 tables, 8 policies on the ledgers/mutable pair, all 5 new columns present |
+| `flutter test` | **333/333 passed** (was 270 before the staff slice) |
+| `dart test test_native/` (live local backend) | **20/20 passed** — incl. 12 new role/RLS/sync-stream tests |
+| `psql` against the local Postgres | 21 tables (staff, role_permissions, store_user_permissions added), role-aware policies on every table, `staff_id` on all 7 attributed tables |
 | `flutter build web --release -t lib/main_dev.dart` | passed 2026-08-01, **not re-run today** |
 | `flutter build windows` | **never run — no `windows/` directory exists** |
 
 Gates 2b and 12 were closed on 2026-08-01 and **independently re-verified today**: the
 stack was brought up from cold (`tools/local-backend/setup.sh`), the server schema and RLS
-were queried directly, and the 8 native tests were re-run green against it.
+were queried directly, and the native tests were re-run green against it. The staff slice (2026-08-02) brought the total to 20 and found that `setup.sh` had been applying **only** `0001_init.sql`, so the local stack had silently drifted behind the repo — it now replays the whole migration folder every run.
 
-Source: ~16,700 lines of Dart in `lib/` (excluding generated), **278 declared tests**
-(270 under `flutter test` + 8 native), 403 ARB message keys in both `en` and `hi`.
+Source: ~18,600 lines of Dart in `lib/` (excluding generated), **353 declared tests**
+(333 under `flutter test` + 20 native), 462 ARB message keys in both `en` and `hi`.
 
 ---
 
@@ -370,6 +370,59 @@ done. Never rendered at Windows DPI.
 
 ---
 
+### 1.14 Staff + access control — **85%** *(new)*
+
+**Exists:** `core/auth/permissions.dart` (permission vocabulary, seeded role matrix,
+`Actor` / `requirePermission`), `core/auth/pin_hasher.dart` (PBKDF2-HMAC-SHA256, 100k
+iterations, per-staff salt), `core/auth/staff_session.dart` (the local session, separate
+from the cloud one), `features/staff/data/{staff,role}_repository.dart`,
+`features/staff/ui/{staff_lock_screen, staff_picker, staff_list_screen,
+staff_form_screen, role_matrix_screen}.dart`. Two new synced tables (`staff`,
+`role_permissions`) plus a server-side `store_user_permissions` projection, and
+`staff_id` on all seven attributed tables. Migration `0005_staff_and_roles.sql` replaces
+every blanket member policy with a role-aware one; `powersync/sync_rules.yaml` splits the
+khata-bearing tables into permission-scoped buckets.
+
+**Tests — 70** (`staff_access_test` 38, `staff_screen_test` 20, `rls_role_enforcement_test`
+12 native): the seeded matrix and that a shop's edits survive a re-seed; PIN stretching,
+salting, cost-upgrade compatibility and minimum length; an inactive or soft-deleted member
+cannot sign in and one deactivated mid-shift is dropped; **single-user mode is unchanged**
+(every permission true, no lock screen, `staff_id` NULL, sale/payment/reversal/write-off
+all still work); a biller is refused a payment, a reversal, a write-off and a supplier
+payment **at the service, not in the widget**; a viewer is refused every write; attribution
+lands on the document and both ledgers, differs between two people on one laptop, survives
+the employee being switched off, and cannot be rewritten (the append-only guard refuses).
+UI: the rail is gated per role and re-gates on switch without a restart, the statement
+hides Record-payment and the reverse control from a biller, Settings keeps the language
+toggle and loses everything else, the lock screen refuses a wrong PIN and never offers an
+inactive name, and the role matrix writes rows the server reads.
+
+**Server-side — 12 native tests against live Postgres + PowerSync.** This is the half that
+matters and it is measured, not asserted: a biller's own JWT gets `201` on a `debit` ledger
+row and `403 / 42501` on a `credit` one from the same table (`ledger_entry_perm(type)` is
+the discriminator); `403` on `payments`, on `write_off`, on `settings`, and on trying to
+grant themselves the missing permission; revoking `sale.record` in the matrix flips the
+server from accepting to refusing within one statement; `staff_id` on a `sales` row cannot
+be changed **even by an owner** while unrelated edits still work; and a role holding
+neither `khata.view` nor `reports.view` receives **0** ledger rows over the authenticated
+sync stream while still receiving its customers. That last one is the hole the brief
+named, closed and counted.
+
+**Deliberate divergence, documented:** at the database level a viewer CAN read
+`ledger_entries` (via `reports.view`), because the khata reports are read-models over
+those rows and there is no aggregate to hand them instead. The UI shows them no Khata
+section. DECISIONS §24 states this, and the native suite asserts both halves.
+
+**Missing / honest limits:** on a shared laptop there is **one cloud session**, so the
+server sees the laptop's role rather than the PIN-switched one — real per-account
+enforcement needs one Supabase login per staff member (DECISIONS §24). Offline there is no
+server to refuse anything, so role enforcement is local PIN gating and in-process checks;
+the role-matrix screen says so on screen. PIN hashes sync to every device of the store (a
+shared laptop must authenticate anyone offline). No lockout after repeated wrong PINs. No
+audit log of *permission changes* — the matrix is a mutable config table, not a ledger.
+
+---
+
 ### Module summary
 
 | Module | % | Tests | Biggest gap |
@@ -387,8 +440,9 @@ done. Never rendered at Windows DPI.
 | Licences + write-off *(new)* | 85% | 26 | write-off screen untested at widget level |
 | i18n | 90% | 27 | only en+hi exist; never seen at real Windows DPI |
 | UI / nav shell | 80% | 6 | dark theme unreachable |
+| Staff + access control *(new)* | 85% | 70 | one cloud session per laptop (DECISIONS §24) |
 
-**278 tests total** (270 headless + 8 native), all passing.
+**353 tests total** (333 headless + 20 native), all passing.
 
 ---
 
@@ -430,7 +484,7 @@ judgement and every "it works" remains *unverified on target*.
 | # | Gate | Status |
 |---|---|---|
 | 1 | **Windows compile-and-boot** | **OPEN — never attempted.** No `windows/` dir. Blocks 2c, 7, 13. Still the cheapest information available. |
-| 2 | PowerSync client SDK + Drift handshake | **CLOSED (re-verified 2026-08-02).** 8/8 native round-trip against the live local stack. |
+| 2 | PowerSync client SDK + Drift handshake | **CLOSED (re-verified 2026-08-02).** 20/20 native against the live local stack. |
 | 2b | **New tables' server schema + sync rules** | **CLOSED 2026-08-01, re-verified 2026-08-02 from a cold stack.** Migrations 0002–0004 applied to the local Postgres — `pg_tables` returns all 18 tables, `pg_policies` returns exactly the expected 8 policies on the three ledgers plus the two mutable tables, and all five new columns are present. The duplicate `tools/local-backend/powersync/sync_rules.yaml` is **deleted**; `powersync/sync_rules.yaml` at the repo root is canonical and is bind-mounted into the container at `/sync-rules`, with `service.yaml` pointing there, so the two can no longer drift. Rules coverage is exact, checked both directions: **17 tables in the sync rules, 17 in the PowerSync schema, empty diff each way**. The round-trip test pushes a row **up** through `supplier_ledger_entries` and **down** through `customer_followups`, and asserts a server-side ledger UPDATE changes nothing while later uploads keep draining (`accepted-but-no-op`; DECISIONS §23). |
 | 2c | Flutter plugin linking (`sqlite3_flutter_libs`, `powersync_flutter_libs`) | **OPEN.** Native assets ≠ plugin linking. Part of gate 1. |
 | 3 | App calls `connect()` after sign-in | **CLOSED.** Tested. |
@@ -445,6 +499,8 @@ judgement and every "it works" remains *unverified on target*.
 | 12 | **Local DB schema upgrade path** | **CLOSED 2026-08-01, re-verified 2026-08-02.** `schemaVersion` bumped to 2; `onUpgrade` (and a defensive `beforeOpen`) now run `reconcileLocalSchema`, which creates missing tables and adds missing columns by comparing the live database against `allTables` — generic, additive, and future-proof rather than a per-version script. The synced path returns early, because PowerSync reconciles its own schema (proven by `test_native/powersync_schema_evolution_test.dart`). Restore now distinguishes an **older-version** backup from a corrupt one and refuses it with a plain message. `test/schema_upgrade_test.dart` (8 tests) starts from a deliberately old-shaped file — the blind spot that hid this. See DECISIONS §22. |
 | 13 | GST-inclusive pricing | **OPEN — question for you.** Moot while the pilot is composition. |
 | 14 | **FCO register format** | **OPEN — confirm against the pilot state's actual form.** Defaults are placeholders, not researched truth. |
+| 16 | **Role enforcement at the server** | **CLOSED 2026-08-02.** Not a UI check: 12 native tests drive live Postgres with each role's own JWT. A biller gets 201 on a `debit` ledger row and `403/42501` on a `credit` one from the same table; is refused `payments`, `write_off`, `settings`, and self-granting a permission; a matrix revoke flips the server within one statement; `staff_id` is write-once even for an owner; and a role with neither khata permission receives **0** ledger rows over the sync stream. See DECISIONS §24. |
+| 17 | **One cloud session per shared laptop** | **OPEN — by design, needs a call.** PIN switching is local, so the server sees the laptop's account, not the person. Real per-account enforcement means one Supabase login per staff member (link via `staff.auth_user_id`). Fine for one counter in one room; state it to the pilot. DECISIONS §24. |
 | 15 | **Browser-preview report discrepancy** | **OPEN — unexplained.** The FCO opening/receipts split is correct natively and inverted in the dart2js/WASM preview. Ruled out: stale JS, stale seed data, numbered SQL parameters. Native is the shipping target and is tested; do not sign off report correctness from the preview. |
 
 ---

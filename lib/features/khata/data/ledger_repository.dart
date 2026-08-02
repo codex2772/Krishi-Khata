@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/ids/id_generator.dart';
 import '../../../core/util/time.dart';
 import '../../../data/local/database.dart';
@@ -34,10 +35,19 @@ class OpeningBalanceDraft {
 /// INSERT of a new event; corrections are reversing/adjustment entries, never
 /// edits or deletes of existing rows. Balances are always derived by SUM.
 class LedgerRepository {
-  LedgerRepository(this._db, {required this.storeId});
+  LedgerRepository(
+    this._db, {
+    required this.storeId,
+    this.actor = const SingleUserActor(),
+  });
 
   final AppDatabase _db;
   final String storeId;
+
+  /// Who is writing. Each entry KIND is gated separately, mirroring the
+  /// server's `ledger_entry_perm(type)`: an opening balance and a reversal are
+  /// different acts of trust, and a role can hold one without the other.
+  final Actor actor;
 
   /// Live statement for a customer: every ledger entry oldest-first with its
   /// running balance, so it reads like a paper bahi-khata down the page and ends
@@ -67,6 +77,8 @@ class LedgerRepository {
   /// Returns the created customer ids in input order.
   Future<List<String>> recordOpeningBalances(
       List<OpeningBalanceDraft> drafts) async {
+    requirePermission(actor, Perm.khataOpening);
+    requirePermission(actor, Perm.customerManage);
     for (final d in drafts) {
       if (d.amountPaise <= 0) {
         throw ArgumentError('Opening balance must be > 0 for "${d.name}".');
@@ -108,6 +120,7 @@ class LedgerRepository {
     String? date,
     String? note,
   }) {
+    requirePermission(actor, Perm.khataOpening);
     if (amountPaise <= 0) {
       throw ArgumentError('Opening balance must be > 0.');
     }
@@ -129,6 +142,7 @@ class LedgerRepository {
     String? note,
     String? date,
   }) {
+    requirePermission(actor, Perm.ledgerReverse);
     if (amountPaise == 0) {
       throw ArgumentError('An adjustment cannot be zero.');
     }
@@ -146,6 +160,7 @@ class LedgerRepository {
   /// original row is never touched (CLAUDE.md §4). Points `source_id` at the
   /// reversed entry so the correction is traceable.
   Future<void> recordReversal(LedgerEntry original, {String? note}) {
+    requirePermission(actor, Perm.ledgerReverse);
     return _append(
       customerId: original.customerId,
       type: LedgerEntryType.adjustment,
@@ -177,6 +192,7 @@ class LedgerRepository {
           createdAt: nowIso(),
           sourceId: Value(sourceId),
           note: Value(note),
+          staffId: Value(actor.staffId),
         ));
   }
 }

@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import 'app_scope.dart';
 import 'core/auth/session_controller.dart';
+import 'core/auth/staff_session.dart';
 import 'core/config/config_service.dart';
 import 'core/config/locale_controller.dart';
 import 'data/local/database.dart';
 import 'features/auth/ui/sign_in_screen.dart';
+import 'features/staff/ui/staff_lock_screen.dart';
 import 'features/billing/data/batch_repository.dart';
 import 'features/billing/data/billing_service.dart';
 import 'features/billing/data/customer_repository.dart';
@@ -25,6 +27,8 @@ import 'features/suppliers/data/supplier_payment_service.dart';
 import 'features/suppliers/data/supplier_repository.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
+import 'features/staff/data/role_repository.dart';
+import 'features/staff/data/staff_repository.dart';
 import 'l10n/app_localizations.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/app_theme.dart';
@@ -54,6 +58,9 @@ class KrishiKhataApp extends StatelessWidget {
     required this.backup,
     required this.restore,
     required this.exporter,
+    required this.staff,
+    required this.roles,
+    required this.staffSession,
     required this.session,
     required this.localeController,
   });
@@ -78,6 +85,9 @@ class KrishiKhataApp extends StatelessWidget {
   final BackupService backup;
   final RestoreService restore;
   final ReportExporter exporter;
+  final StaffRepository staff;
+  final RoleRepository roles;
+  final StaffSession staffSession;
   final SessionController session;
   final LocaleController localeController;
 
@@ -106,6 +116,9 @@ class KrishiKhataApp extends StatelessWidget {
       backup: backup,
       restore: restore,
       exporter: exporter,
+      staff: staff,
+      roles: roles,
+      staffSession: staffSession,
       child: _BackupOnExit(
         backup: backup,
         child: LocaleScope(
@@ -124,7 +137,7 @@ class KrishiKhataApp extends StatelessWidget {
               // The pilot is a daylight counter tool; ship the tuned light
               // theme by default (dark is available for later opt-in).
               themeMode: ThemeMode.light,
-              home: _Home(session: session),
+              home: _Home(session: session, staffSession: staffSession),
             ),
           ),
         ),
@@ -179,22 +192,31 @@ class _BackupOnExitState extends State<_BackupOnExit> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Chooses between the sign-in gate and the app.
+/// Chooses between the cloud sign-in gate, the staff lock, and the app.
 ///
-/// With no backend configured ([SessionController.syncAvailable] false) the gate
-/// never appears at all — the app boots straight into the shell on local SQLite.
+/// The order matters and reflects what each gate is for. The CLOUD gate
+/// ([SessionController.needsSignIn]) is about sync and is dismissible — with no
+/// backend configured it never appears and the app boots straight into the shell
+/// on local SQLite. The STAFF lock is about attribution and permissions on a
+/// shared laptop, is not dismissible, and only exists once a shop has actually
+/// added staff.
 class _Home extends StatelessWidget {
-  const _Home({required this.session});
+  const _Home({required this.session, required this.staffSession});
 
   final SessionController session;
+  final StaffSession staffSession;
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: session,
-      builder: (context, _) => session.needsSignIn
-          ? SignInScreen(session: session)
-          : AppShell(session: session),
+      animation: Listenable.merge([session, staffSession]),
+      builder: (context, _) {
+        if (session.needsSignIn) return SignInScreen(session: session);
+        if (staffSession.isLocked) {
+          return StaffLockScreen(session: staffSession);
+        }
+        return AppShell(session: session, staffSession: staffSession);
+      },
     );
   }
 }

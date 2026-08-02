@@ -26,6 +26,13 @@ import 'package:krishi_khata/features/suppliers/ui/record_supplier_payment_scree
 import 'package:krishi_khata/features/suppliers/ui/supplier_form_screen.dart';
 import 'package:krishi_khata/features/suppliers/ui/supplier_list_screen.dart';
 import 'package:krishi_khata/features/suppliers/ui/supplier_statement_screen.dart';
+import 'package:krishi_khata/core/auth/permissions.dart';
+import 'package:krishi_khata/features/staff/data/staff_repository.dart';
+import 'package:krishi_khata/features/staff/ui/role_matrix_screen.dart';
+import 'package:krishi_khata/features/staff/ui/staff_form_screen.dart';
+import 'package:krishi_khata/features/staff/ui/staff_list_screen.dart';
+import 'package:krishi_khata/features/staff/ui/staff_lock_screen.dart';
+import 'package:krishi_khata/ui/shell/app_shell.dart';
 import 'package:krishi_khata/ui/theme/app_theme.dart';
 
 import 'session_controller_test.dart' show FakeAuthenticator, FakeSyncSession;
@@ -414,6 +421,92 @@ void main() {
       final errors = await pumpHi(tester, h, const DashboardScreen());
       expectNoOverflow(errors, 'Dashboard');
       expectNoTruncatedLabels(tester, 'Dashboard');
+      await h.close();
+    });
+  });
+
+  // ------------------------------------------------------------------ new: staff
+  group('Staff and access', () {
+    /// A shop with a real roster, in Devanagari. Staff names are the widest
+    /// unpredictable strings in this slice — they land in a 72-pixel rail
+    /// footer, a lock-screen list and a day-book column.
+    Future<Harness> staffedShop() async {
+      final h = await seed();
+      await h.staff.create(
+        const StaffDraft(name: 'रमेश पाटील', role: StaffRole.owner),
+        pin: '1111',
+      );
+      await h.staff.create(
+        const StaffDraft(name: 'सुनीता बनसोडे', role: StaffRole.biller),
+        pin: '2222',
+      );
+      await h.staff.create(
+        const StaffDraft(name: 'बालासाहेब देशमुख', role: StaffRole.viewer),
+      );
+      await h.staffSession.load();
+      return h;
+    }
+
+    testWidgets('Staff lock screen', (tester) async {
+      final h = await staffedShop();
+      final errors =
+          await pumpHi(tester, h, StaffLockScreen(session: h.staffSession));
+
+      expect(find.text('रमेश पाटील'), findsOneWidget);
+      expectNoOverflow(errors, 'Staff lock screen');
+      expectNoTruncatedLabels(tester, 'Staff lock screen');
+      await h.close();
+    });
+
+    testWidgets('Staff roster', (tester) async {
+      final h = await staffedShop();
+      await h.staffSession.signIn(
+          staffId: (await h.staff.activeStaff())
+              .firstWhere((s) => s.role == StaffRole.owner)
+              .id,
+          pin: '1111');
+
+      final errors = await pumpHi(tester, h, const StaffListScreen());
+      expect(find.text('सुनीता बनसोडे'), findsOneWidget);
+      expectNoOverflow(errors, 'Staff roster');
+      expectNoTruncatedLabels(tester, 'Staff roster');
+      await h.close();
+    });
+
+    testWidgets('Staff form', (tester) async {
+      final h = await staffedShop();
+      final errors =
+          await pumpHi(tester, h, const StaffFormScreen(), pushed: true);
+
+      expectNoOverflow(errors, 'Staff form');
+      expectNoTruncatedLabels(tester, 'Staff form');
+      await h.close();
+    });
+
+    testWidgets('Role matrix', (tester) async {
+      final h = await staffedShop();
+      final errors = await pumpHi(tester, h, const RoleMatrixScreen());
+
+      expectNoOverflow(errors, 'Role matrix');
+      expectNoTruncatedLabels(tester, 'Role matrix');
+      await h.close();
+    });
+
+    testWidgets('The nav rail carries a Devanagari name without overflowing',
+        (tester) async {
+      // The rail footer is 72 logical pixels wide and sits inside the rail's own
+      // scroll view. A long Devanagari name there is the most likely place for
+      // this slice to break at 1366x768, so it gets its own assertion.
+      final h = await staffedShop();
+      await h.staffSession.signIn(
+          staffId: (await h.staff.activeStaff())
+              .firstWhere((s) => s.name == 'बालासाहेब देशमुख')
+              .id);
+
+      final errors =
+          await pumpHi(tester, h, AppShell(staffSession: h.staffSession));
+
+      expectNoOverflow(errors, 'App shell with staff footer');
       await h.close();
     });
   });

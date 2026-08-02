@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/config/config_keys.dart';
 import '../../../core/config/config_service.dart';
 import '../../../core/ids/device_code.dart';
@@ -71,11 +72,21 @@ class SaleResult {
 /// a single transaction so a bill and its stock/khata rows can never be
 /// half-written (CLAUDE.md §4). No dependency on PowerSync being live.
 class BillingService {
-  BillingService(this._db, {required this.storeId, required this.config});
+  BillingService(
+    this._db, {
+    required this.storeId,
+    required this.config,
+    this.actor = const SingleUserActor(),
+  });
 
   final AppDatabase _db;
   final String storeId;
   final ConfigService config;
+
+  /// Who is ringing this up. Defaults to [SingleUserActor] so a shop with no
+  /// staff configured — and every existing test — behaves exactly as before:
+  /// nothing refused, nothing attributed.
+  final Actor actor;
 
   /// GST scheme is read from config, never hardcoded (CLAUDE.md §8).
   Future<String> gstScheme() async =>
@@ -93,6 +104,7 @@ class BillingService {
   /// (negative qty, tagged to the chosen batch), and — if any amount is on
   /// credit — a signed DEBIT `ledger_entries` row.
   Future<SaleResult> recordSale(SaleRequest req) async {
+    requirePermission(actor, Perm.saleRecord);
     if (req.lines.isEmpty) {
       throw ArgumentError('A sale needs at least one line.');
     }
@@ -138,6 +150,7 @@ class BillingService {
             createdAt: now,
             updatedAt: now,
             customerId: Value(req.customerId),
+            staffId: Value(actor.staffId),
           ));
 
       for (final line in bill.lines) {
@@ -206,6 +219,7 @@ class BillingService {
     String? customerId,
     String? saleDate,
   }) async {
+    requirePermission(actor, Perm.saleRecord);
     if (qtyMilli <= 0) throw ArgumentError('Quantity must be > 0.');
     if (amountPaise < 0) throw ArgumentError('Amount cannot be negative.');
     if (onCredit && customerId == null) {
@@ -244,6 +258,7 @@ class BillingService {
             updatedAt: now,
             customerId: Value(customerId),
             posTxnId: Value(posTxnId),
+            staffId: Value(actor.staffId),
           ));
 
       await _db.into(_db.saleItems).insert(SaleItemsCompanion.insert(
@@ -314,6 +329,7 @@ class BillingService {
           createdAt: nowIso(),
           batchId: Value(batchId),
           sourceId: Value(saleId),
+          staffId: Value(actor.staffId),
         ));
   }
 
@@ -337,6 +353,7 @@ class BillingService {
           sourceType: LedgerSource.sale,
           createdAt: nowIso(),
           sourceId: Value(saleId),
+          staffId: Value(actor.staffId),
         ));
   }
 }
