@@ -1,6 +1,6 @@
 # Krishi Khata — Status Report
 
-**Date:** 2026-08-01
+**Date:** 2026-08-02
 **Branch inspected:** `fix/schema-upgrade-and-server-sync` (working tree clean)
 **Evidence base:** the repo itself — `docs/PLAN.md`, `docs/DECISIONS.md`, `CLAUDE.md`, the
 file tree, `git log --all`, and live runs of `flutter analyze`, `flutter test` and the
@@ -11,12 +11,16 @@ here is reconstructed from memory.
 
 | Command | Result |
 |---|---|
-| `flutter analyze` | **No issues found!** (11.9s) |
+| `flutter analyze` | **No issues found!** (6.7s) |
 | `flutter test` | **229/229 passed** |
-| `dart test test_native/sync_round_trip_test.dart` (no creds) | **4 skipped, 0 failed** |
-| `dart test test_native/` (live local backend) | **8/8 passed** — now covers the new tables |
-| `flutter build web --release -t lib/main_dev.dart` | passed (dev preview only) |
+| `dart test test_native/` (live local backend) | **8/8 passed** — incl. both new tables |
+| `psql` against the local Postgres | 18 tables, 8 policies on the ledgers/mutable pair, all 5 new columns present |
+| `flutter build web --release -t lib/main_dev.dart` | passed 2026-08-01, **not re-run today** |
 | `flutter build windows` | **never run — no `windows/` directory exists** |
+
+Gates 2b and 12 were closed on 2026-08-01 and **independently re-verified today**: the
+stack was brought up from cold (`tools/local-backend/setup.sh`), the server schema and RLS
+were queried directly, and the 8 native tests were re-run green against it.
 
 Source: ~16,700 lines of Dart in `lib/` (excluding generated), **237 declared tests**
 (229 under `flutter test` + 8 native), 403 ARB message keys in both `en` and `hi`.
@@ -124,7 +128,7 @@ asserted to exist, not to write (widget-test-zone limitation).
 
 ### 1.6 Offline-first + sync — **80%**
 
-**Exists:** `powersync_schema.dart` (19 tables), `connector.dart` + `crud_uploader.dart`
+**Exists:** `powersync_schema.dart` (17 synced tables), `connector.dart` + `crud_uploader.dart`
 (Flutter-free drain loop behind a `RestGateway` seam), `powersync_service.dart`,
 `session_controller.dart` (sync starts only after sign-in), `sign_in_screen.dart` with a
 "Continue offline" escape, four Postgres migrations, `powersync/sync_rules.yaml`, and the
@@ -211,8 +215,9 @@ and a zero adjustment is rejected; **supplier entries do not affect khata outsta
 paying a supplier leaves every khata balance and the khata row count untouched; the two
 ledgers are physically different tables.
 
-**Missing:** no supplier statement export; no payables aging (no equivalent of §1.10);
-server schema unapplied (gate 2b).
+**Missing:** no supplier statement export; no payables aging (no equivalent of §1.10). The
+server schema **is** applied and a supplier-ledger row round-trips to Postgres (gate 2b
+closed; re-verified 2026-08-02).
 
 ---
 
@@ -338,8 +343,8 @@ allocation are genuinely exercised, and **all three append-only ledgers are enfo
 tested at the executor**, not merely documented.
 
 What it does **not** mean: five modules have no widget test for their newest screens, no
-new screen has ever been rendered in Hindi, and the server half of four migrations has
-never been applied anywhere.
+new screen has ever been rendered in Hindi, and the four migrations' server half has been
+applied only to the local self-hosted stack — never to a real Supabase project (risk 4).
 
 ### Verified running on a real target device: **0%**
 
@@ -366,8 +371,8 @@ judgement and every "it works" remains *unverified on target*.
 | # | Gate | Status |
 |---|---|---|
 | 1 | **Windows compile-and-boot** | **OPEN — never attempted.** No `windows/` dir. Blocks 2c, 7, 13. Still the cheapest information available. |
-| 2 | PowerSync client SDK + Drift handshake | **CLOSED (re-verified today).** 4/4 native round-trip against the live local stack. |
-| 2b | **New tables' server schema + sync rules** | **CLOSED 2026-08-01.** Migrations 0002–0004 applied to the local Postgres (tables, columns, RLS, replica identity, publication — all verified by query). The duplicate `tools/local-backend/powersync/sync_rules.yaml` is **deleted**; `powersync/sync_rules.yaml` at the repo root is canonical and is bind-mounted into the container at `/sync-rules`, with `service.yaml` pointing there, so the two can no longer drift. Rules verified to cover every table in the PowerSync schema. The round-trip test now pushes a row **up** through `supplier_ledger_entries` and **down** through `customer_followups`, and asserts a server-side ledger UPDATE changes nothing while later uploads keep draining. |
+| 2 | PowerSync client SDK + Drift handshake | **CLOSED (re-verified 2026-08-02).** 8/8 native round-trip against the live local stack. |
+| 2b | **New tables' server schema + sync rules** | **CLOSED 2026-08-01, re-verified 2026-08-02 from a cold stack.** Migrations 0002–0004 applied to the local Postgres — `pg_tables` returns all 18 tables, `pg_policies` returns exactly the expected 8 policies on the three ledgers plus the two mutable tables, and all five new columns are present. The duplicate `tools/local-backend/powersync/sync_rules.yaml` is **deleted**; `powersync/sync_rules.yaml` at the repo root is canonical and is bind-mounted into the container at `/sync-rules`, with `service.yaml` pointing there, so the two can no longer drift. Rules coverage is exact, checked both directions: **17 tables in the sync rules, 17 in the PowerSync schema, empty diff each way**. The round-trip test pushes a row **up** through `supplier_ledger_entries` and **down** through `customer_followups`, and asserts a server-side ledger UPDATE changes nothing while later uploads keep draining (`accepted-but-no-op`; DECISIONS §23). |
 | 2c | Flutter plugin linking (`sqlite3_flutter_libs`, `powersync_flutter_libs`) | **OPEN.** Native assets ≠ plugin linking. Part of gate 1. |
 | 3 | App calls `connect()` after sign-in | **CLOSED.** Tested. |
 | 4 | Sign-in UI | **CLOSED**, with a "Continue offline" escape. |
@@ -375,10 +380,10 @@ judgement and every "it works" remains *unverified on target*.
 | 6 | Language toggle | **CLOSED** — but no new screen is Hindi-tested (§1.12). |
 | 7 | **Print transport** | **OPEN — written, never executed.** Win32 spooler + serial via FFI; the API surface type-checks, runtime behaviour is proven by nothing. Marked seam in `windows_raw_printer.dart`. |
 | 8 | WhatsApp / call launch | **CLOSED** (code path; never run on a device). |
-| 9 | Auto-backup | **CLOSED**, with the CSV coverage regression in §1.7. |
+| 9 | Auto-backup | **CLOSED.** The CSV coverage regression is fixed — all three ledgers export, `stock_movements` carries `reason` (§1.7). |
 | 10 | Dashboard + reports | **CLOSED.** |
-| 11 | **Nothing merged to `main`** | **OPEN.** `origin/main` is still at `Initial commit`; HEAD is 16 commits ahead. |
-| 12 | **Local DB schema upgrade path** | **CLOSED 2026-08-01.** `schemaVersion` bumped to 2; `onUpgrade` (and a defensive `beforeOpen`) now run `reconcileLocalSchema`, which creates missing tables and adds missing columns by comparing the live database against `allTables` — generic, additive, and future-proof rather than a per-version script. The synced path returns early, because PowerSync reconciles its own schema (proven by `test_native/powersync_schema_evolution_test.dart`). Restore now distinguishes an **older-version** backup from a corrupt one and refuses it with a plain message. `test/schema_upgrade_test.dart` (8 tests) starts from a deliberately old-shaped file — the blind spot that hid this. See DECISIONS §22. |
+| 11 | **Nothing merged to `main`** | **OPEN.** `origin/main` is still at `Initial commit`; HEAD is 17 commits ahead. |
+| 12 | **Local DB schema upgrade path** | **CLOSED 2026-08-01, re-verified 2026-08-02.** `schemaVersion` bumped to 2; `onUpgrade` (and a defensive `beforeOpen`) now run `reconcileLocalSchema`, which creates missing tables and adds missing columns by comparing the live database against `allTables` — generic, additive, and future-proof rather than a per-version script. The synced path returns early, because PowerSync reconciles its own schema (proven by `test_native/powersync_schema_evolution_test.dart`). Restore now distinguishes an **older-version** backup from a corrupt one and refuses it with a plain message. `test/schema_upgrade_test.dart` (8 tests) starts from a deliberately old-shaped file — the blind spot that hid this. See DECISIONS §22. |
 | 13 | GST-inclusive pricing | **OPEN — question for you.** Moot while the pilot is composition. |
 | 14 | **FCO register format** | **OPEN — confirm against the pilot state's actual form.** Defaults are placeholders, not researched truth. |
 | 15 | **Browser-preview report discrepancy** | **OPEN — unexplained.** The FCO opening/receipts split is correct natively and inverted in the dart2js/WASM preview. Ruled out: stale JS, stale seed data, numbered SQL parameters. Native is the shipping target and is tested; do not sign off report correctness from the preview. |
@@ -387,7 +392,7 @@ judgement and every "it works" remains *unverified on target*.
 
 ## 4. Git state
 
-Seventeen commits in a **single linear chain**, no merges, no divergence:
+Eighteen commits in a **single linear chain**, no merges, no divergence:
 
 ```
 467ab52 Initial commit                          ← origin/main, origin/HEAD
@@ -402,19 +407,21 @@ bcb40d0 test: pure-Dart sync proof              ← feat/pure-dart-sync-proof   
 7293d52 feat(backup): restore                   ← feat/restore                  (pushed)
 439fba6 feat(suppliers): supplier ledger        ← feat/supplier-ledger          (pushed)
 18970ff feat(khata): aging & collections        ← feat/aging-collections        (pushed)
-d2efb5e feat: licences + write-off              ← HEAD, feat/licences-writeoff  (pushed)
+d2efb5e feat: licences + write-off              ← feat/licences-writeoff        (pushed)
+69e7248 fix: close gates 12 and 2b              ← HEAD, fix/schema-upgrade-…    (pushed)
 ```
 
 **Merged into `main`:** `feat/products-inventory`, `feat/billing-composition`,
 `feat/khata` — ancestors on a linear history, not merge commits.
 
-**Not merged into `main`:** everything since, i.e. `feat/ui-design-system` plus the eight
-branches after it — **16 commits**. Because the history is linear, merging is a
+**Not merged into `main`:** everything since, i.e. `feat/ui-design-system` plus the nine
+branches after it — **17 commits**. Because the history is linear, merging is a
 fast-forward and cannot conflict.
 
 **Uncommitted work:** none. `git status --porcelain` is empty.
 
-**Pushed:** all eight recent branches exist on `origin`. **`origin/main` is still at
+**Pushed:** all nine recent branches exist on `origin`, including
+`fix/schema-upgrade-and-server-sync` at the tip. **`origin/main` is still at
 `Initial commit`**, so the default branch a new clone gets contains none of this work. The
 risk is no longer "one machine failure loses everything" — that is retired — but "the
 canonical branch does not reflect the product".
@@ -433,9 +440,13 @@ only way anyone has seen this app move.
    status banner added later pointing here. The header itself remains wrong.
 2. **No `opening_balance` column on `customers`** — PLAN §4 lists one; CLAUDE.md §5 forbids
    it. CLAUDE.md wins and a test asserts the absence. PLAN's data-model sketch is stale.
-3. **Drift owns no migrations** — schema truth is `powersync_schema.dart` + Postgres DDL
-   (DECISIONS §1). This is *also the cause of gate 12*: with no Drift migration path, an
-   existing local file never gains new tables.
+3. **Drift owns no migrations *on the synced path*** — schema truth is
+   `powersync_schema.dart` + Postgres DDL (DECISIONS §1), and PowerSync reconciles its own
+   local schema. This *was* the cause of gate 12: the local-only path (`driftManagesSchema:
+   true` — the pilot's mode) had nothing evolving it either, so an existing local file
+   never gained new tables. Since 2026-08-01 Drift owns migrations on that path alone, via
+   the generic `reconcileLocalSchema` rather than per-version scripts. The two paths are
+   deliberately different; DECISIONS §22 explains why.
 4. **Three ledgers, not two.** CLAUDE.md §4 and PLAN §2 both say "two append-only
    ledgers". There are now three (`ledger_entries`, `stock_movements`,
    `supplier_ledger_entries`). The invariant holds in spirit and the guard covers all
@@ -487,11 +498,13 @@ The decisive argument in §17 was that `watchTotalOutstandingPaise` sums with no
 predicate and would have silently included payables on a shared table. That query is
 unchanged and still correct.
 
-**RLS — correct.** `supplier_ledger_entries` has exactly two policies, `_select` and
-`_insert`. No UPDATE/DELETE policy exists, so those are denied by Postgres, matching the
-other two ledgers. `supplier_payments` and `customer_followups` get ordinary full-CRUD
-member policies, which is right for mutable tables. **Caveat: none of this RLS has ever
-been applied to a running Postgres** (gate 2b).
+**RLS — correct, and now applied.** `supplier_ledger_entries` has exactly two policies,
+`_select` and `_insert`. No UPDATE/DELETE policy exists, matching the other two ledgers.
+`supplier_payments` and `customer_followups` get ordinary full-CRUD member policies, which
+is right for mutable tables. This is no longer a reading of the DDL: `pg_policies` on the
+running local Postgres returns exactly those 8 rows (re-queried 2026-08-02), and the
+round-trip test proves an UPDATE against a ledger changes nothing. Precise behaviour —
+**no-op, not error** — is recorded in DECISIONS §23.
 
 **Append-only guard — extended correctly.** `protectedTables` now holds all three ledgers;
 the word-boundary regex still prevents lookalike-name false positives, and both UPDATE and
@@ -499,12 +512,15 @@ DELETE on the new ledger are asserted to throw.
 
 **Regressions the new work introduced:**
 
-1. **Backup CSV no longer covers all ledgers** (§1.7) — 2 of 3, and missing the new
-   `reason` column. Degraded safety net, not data loss.
-2. **Restore's required-table list was not updated** (gate 12) — an old snapshot validates
-   and then leaves the app with missing tables.
+1. ~~**Backup CSV no longer covers all ledgers**~~ — **fixed 2026-08-01** (§1.7). All three
+   ledgers get a CSV and `stock_movements` carries `reason`.
+2. ~~**Restore's required-table list was not updated**~~ — **fixed 2026-08-01** (gate 12).
+   The list is now split into `_identifyingTables` + `_tablesAddedSinceV1`, and an old
+   snapshot is refused as `outdatedSchema` instead of validating into a broken app.
 3. **Settings outgrew its screen** — it needed a 2800px-tall test viewport to lay out.
-4. **CLAUDE.md §4's "two append-only ledgers" wording is stale** (§5.4).
+   **Still open.**
+4. **CLAUDE.md §4's "two append-only ledgers" wording is stale** (§5.4). **Still open** —
+   there are three ledgers, and the guard and RLS both cover all three.
 
 ---
 
@@ -553,7 +569,7 @@ the only part of the upload path with **zero** executions.
 `SupabaseConnector`, with migrations applied through the Supabase CLI.
 
 ### 5. `main` does not contain the product
-Gate 11. Seventeen commits of work sit on feature branches; `origin/main` is still the
+Gate 11. Seventeen commits of work sit beyond `main` on feature branches; `origin/main` is still the
 initial scaffold. Anyone cloning the repo — a second developer, CI, a future you — gets an
 empty project. There is no technical obstacle: the history is linear and merging is a
 fast-forward. The risk is purely that it stays this way and someone builds from the wrong
