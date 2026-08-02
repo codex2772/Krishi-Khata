@@ -97,3 +97,44 @@ extension BalanceQueries on AppDatabase {
     return row.read<int>('qty');
   }
 }
+
+/// Derived balances for the staff-advance ledger.
+///
+/// A separate extension over a separate table, deliberately. There is no query
+/// anywhere that sums `ledger_entries` and `staff_advance_entries` together, and
+/// there cannot be one by accident — an employee's advance is not a farmer's
+/// udhaar, and `test/staff_advance_test.dart` asserts the two never contaminate
+/// each other.
+extension StaffAdvanceBalanceQueries on AppDatabase {
+  /// What ONE employee currently owes the shop, in paise.
+  /// Positive = they hold an advance; negative = the shop owes them.
+  Future<int> staffAdvanceBalancePaise(String staffId) async {
+    final row = await customSelect(
+      'SELECT COALESCE(SUM(amount_paise), 0) AS bal '
+      'FROM staff_advance_entries WHERE staff_id = ?',
+      variables: [Variable<String>(staffId)],
+      readsFrom: {staffAdvanceEntries},
+    ).getSingle();
+    return row.read<int>('bal');
+  }
+
+  /// Live balance for one employee.
+  Stream<int> watchStaffAdvanceBalancePaise(String staffId) {
+    return customSelect(
+      'SELECT COALESCE(SUM(amount_paise), 0) AS bal '
+      'FROM staff_advance_entries WHERE staff_id = ?',
+      variables: [Variable<String>(staffId)],
+      readsFrom: {staffAdvanceEntries},
+    ).watchSingle().map((r) => r.read<int>('bal'));
+  }
+
+  /// Total advances outstanding across all staff in a store.
+  Stream<int> watchTotalStaffAdvancePaise(String storeId) {
+    return customSelect(
+      'SELECT COALESCE(SUM(amount_paise), 0) AS bal '
+      'FROM staff_advance_entries WHERE store_id = ?',
+      variables: [Variable<String>(storeId)],
+      readsFrom: {staffAdvanceEntries},
+    ).watchSingle().map((r) => r.read<int>('bal'));
+  }
+}

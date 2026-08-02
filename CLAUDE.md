@@ -40,10 +40,24 @@ appears to conflict with one, stop and flag it rather than silently breaking it.
   and the delta (±) is booked as `round_off`. `sum(lines) + gst + round_off == payable`,
   always. See `Rounding.billRoundOff`.
 
-## 4. Two append-only ledgers are the immutable backbone
+## 4. The append-only ledgers are the immutable backbone
 
-`ledger_entries` (khata / credit) and `stock_movements` (inventory / FCO) are
-**event-sourced, append-only, IMMUTABLE**:
+Four of them, all **event-sourced, append-only, IMMUTABLE**:
+
+| Table | Records | Balance |
+|---|---|---|
+| `ledger_entries` | khata / customer credit | `Σ amount_paise` per customer |
+| `stock_movements` | inventory / FCO register | `Σ qty_delta_milli` per product/batch |
+| `supplier_ledger_entries` | payables to distributors | `Σ amount_paise` per supplier |
+| `staff_advance_entries` | staff salary advances | `Σ amount_paise` per staff member |
+
+Each party gets its OWN TABLE, never a `party_type` column on a shared one — so a
+query that sums one can never see another's rows even by accident
+(docs/DECISIONS.md §17, §25). A fifth ledger follows the same rule and must be
+added to all of: the Drift table, the PowerSync schema, the Postgres DDL,
+`AppendOnlyGuard.protectedTables`, the backup CSVs, and the sync rules.
+
+All four share these rules:
 
 - **Never `UPDATE`** a row in these tables. **Never soft-delete** a row in these tables.
 - A mistake is corrected by **appending a new reversing/adjustment entry**, never by
@@ -51,8 +65,8 @@ appears to conflict with one, stop and flag it rather than silently breaking it.
 - Immutability is enforced at the DB layer too: in Postgres these tables have **only
   INSERT + SELECT** RLS policies (no UPDATE/DELETE policy ⇒ blocked). Keep it that way.
 - **Balances are always DERIVED** (`SUM`), never stored as a mutable field:
-  - Customer outstanding = `Σ debit − Σ credit` over `ledger_entries`.
-  - Product/batch stock = `Σ qty_delta` over `stock_movements`.
+  - See the table above for each ledger's derivation. Signs are consistent across all
+    four: **positive = outstanding** (what the other party owes, or stock coming in).
   - A cached balance is allowed only as a rebuildable projection of the ledger — never the
     source of truth.
 
@@ -64,9 +78,10 @@ appears to conflict with one, stop and flag it rather than silently breaking it.
 
 ## 6. Soft-delete: master tables only, never the ledgers
 
-- Master tables (`products`, `customers`, `suppliers`, `product_batches`, `licenses`, …)
-  use `deleted_at` for soft-delete; queries filter it out.
-- The two ledgers (`ledger_entries`, `stock_movements`) are **never** soft-deleted — see §4.
+- Master tables (`products`, `customers`, `suppliers`, `product_batches`, `licenses`,
+  `staff`, …) use `deleted_at` for soft-delete; queries filter it out.
+- The four ledgers (§4) are **never** soft-deleted, and have no `deleted_at` column
+  to soft-delete with.
 
 ## 7. Every table carries the standard columns from day one
 

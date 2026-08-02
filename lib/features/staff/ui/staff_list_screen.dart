@@ -6,6 +6,7 @@ import '../../../data/local/database.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/theme/app_dimens.dart';
 import 'role_matrix_screen.dart';
+import 'staff_advances_screen.dart';
 import 'staff_form_screen.dart';
 import 'staff_labels.dart';
 
@@ -27,6 +28,15 @@ class StaffListScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(l10n.staffTitle),
         actions: [
+          if (scope.staffSession.can(Perm.staffAdvanceManage))
+            IconButton(
+              key: const Key('open-staff-advances'),
+              tooltip: l10n.advancesTitle,
+              icon: const Icon(Icons.currency_rupee),
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => const StaffAdvancesScreen())),
+            ),
           IconButton(
             key: const Key('open-role-matrix'),
             tooltip: l10n.roleMatrixTitle,

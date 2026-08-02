@@ -17,6 +17,7 @@ class AppendOnlyGuard extends QueryInterceptor {
   static const protectedTables = {
     'ledger_entries',
     'supplier_ledger_entries',
+    'staff_advance_entries',
     'stock_movements',
   };
 

@@ -75,6 +75,17 @@ bucket_definitions:
       - SELECT * FROM ledger_entries WHERE store_id = bucket.store_id
       - SELECT * FROM payments       WHERE store_id = bucket.store_id
 
+  # Staff advances are wage data. They go only to a device whose role may manage
+  # them — a biller at the counter has no business knowing who is carrying an
+  # advance, and "the UI does not show it" is not an answer when the rows are on
+  # the disk. Matches the `staff_advance_entries` SELECT policy exactly.
+  staff_advances_by_store:
+    parameters: >
+      SELECT store_id FROM store_user_permissions
+      WHERE user_id = request.user_id() AND permission = 'staff_advance.manage'
+    data:
+      - SELECT * FROM staff_advance_entries WHERE store_id = bucket.store_id
+
   khata_for_reports_by_store:
     parameters: >
       SELECT store_id FROM store_user_permissions

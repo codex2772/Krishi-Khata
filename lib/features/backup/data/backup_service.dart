@@ -39,10 +39,15 @@ class BackupResult {
 ///     single-file copy taken while the app is running. A plain file copy of a
 ///     live SQLite database can catch a half-written WAL and restore to a
 ///     corrupt state; `VACUUM INTO` cannot.
-///   * **CSV of ALL THREE append-only ledgers** — because a backup you can only
+///   * **CSV of ALL FOUR append-only ledgers** — because a backup you can only
 ///     read with the app that wrote it is a weak backup. `ledger_entries`,
-///     `supplier_ledger_entries` and `stock_movements` are the irreplaceable
-///     data (CLAUDE.md §4); everything else is derivable or re-enterable.
+///     `supplier_ledger_entries`, `staff_advance_entries` and `stock_movements`
+///     are the irreplaceable data (CLAUDE.md §4); everything else is derivable
+///     or re-enterable.
+///
+/// Every ledger CSV carries `staff_id` too. Attribution is part of what makes a
+/// row worth keeping — a restored ledger that has forgotten who took the money
+/// has lost something the shopkeeper cannot reconstruct.
 class BackupService {
   BackupService(
     this._db, {
@@ -108,6 +113,11 @@ class BackupService {
           .writeAsStringSync(await exportSupplierLedgerEntriesCsv());
       written.add(supplierPath);
 
+      final advancePath =
+          ExportFolder.join(dir, 'staff-advance-entries-$stamp.csv');
+      File(advancePath).writeAsStringSync(await exportStaffAdvanceEntriesCsv());
+      written.add(advancePath);
+
       final stockPath = ExportFolder.join(dir, 'stock-movements-$stamp.csv');
       File(stockPath).writeAsStringSync(await exportStockMovementsCsv());
       written.add(stockPath);
@@ -123,7 +133,7 @@ class BackupService {
   Future<String> exportLedgerEntriesCsv() async {
     final rows = await _db.customSelect(
       'SELECT id, customer_id, entry_date, type, amount_paise, source_type, '
-      'source_id, note, created_at FROM ledger_entries '
+      'source_id, note, staff_id, created_at FROM ledger_entries '
       'WHERE store_id = ? ORDER BY entry_date, created_at',
       variables: [Variable<String>(storeId)],
       readsFrom: {_db.ledgerEntries},
@@ -139,6 +149,7 @@ class BackupService {
         'source_type',
         'source_id',
         'note',
+        'staff_id',
         'created_at',
       ],
       for (final r in rows)
@@ -151,6 +162,7 @@ class BackupService {
           r.read<String>('source_type'),
           r.read<String?>('source_id') ?? '',
           r.read<String?>('note') ?? '',
+          r.read<String?>('staff_id') ?? '',
           r.read<String>('created_at'),
         ],
     ]);
@@ -161,7 +173,7 @@ class BackupService {
   Future<String> exportSupplierLedgerEntriesCsv() async {
     final rows = await _db.customSelect(
       'SELECT id, supplier_id, entry_date, type, amount_paise, source_type, '
-      'source_id, note, created_at FROM supplier_ledger_entries '
+      'source_id, note, staff_id, created_at FROM supplier_ledger_entries '
       'WHERE store_id = ? ORDER BY entry_date, created_at',
       variables: [Variable<String>(storeId)],
       readsFrom: {_db.supplierLedgerEntries},
@@ -177,6 +189,7 @@ class BackupService {
         'source_type',
         'source_id',
         'note',
+        'staff_id',
         'created_at',
       ],
       for (final r in rows)
@@ -189,6 +202,49 @@ class BackupService {
           r.read<String>('source_type'),
           r.read<String?>('source_id') ?? '',
           r.read<String?>('note') ?? '',
+          r.read<String?>('staff_id') ?? '',
+          r.read<String>('created_at'),
+        ],
+    ]);
+  }
+
+  /// `staff_advance_entries` verbatim — the FOURTH append-only ledger
+  /// (migration 0006). Advances only: no attendance, leave or payslip data
+  /// exists to export, by design.
+  Future<String> exportStaffAdvanceEntriesCsv() async {
+    final rows = await _db.customSelect(
+      'SELECT id, staff_id, entry_date, type, amount_paise, source_type, '
+      'source_id, note, recorded_by_staff_id, created_at '
+      'FROM staff_advance_entries '
+      'WHERE store_id = ? ORDER BY entry_date, created_at',
+      variables: [Variable<String>(storeId)],
+      readsFrom: {_db.staffAdvanceEntries},
+    ).get();
+
+    return Csv.encode([
+      const [
+        'id',
+        'staff_id',
+        'entry_date',
+        'type',
+        'amount_paise',
+        'source_type',
+        'source_id',
+        'note',
+        'recorded_by_staff_id',
+        'created_at',
+      ],
+      for (final r in rows)
+        [
+          r.read<String>('id'),
+          r.read<String>('staff_id'),
+          r.read<String>('entry_date'),
+          r.read<String>('type'),
+          '${r.read<int>('amount_paise')}',
+          r.read<String>('source_type'),
+          r.read<String?>('source_id') ?? '',
+          r.read<String?>('note') ?? '',
+          r.read<String?>('recorded_by_staff_id') ?? '',
           r.read<String>('created_at'),
         ],
     ]);
@@ -198,7 +254,8 @@ class BackupService {
   Future<String> exportStockMovementsCsv() async {
     final rows = await _db.customSelect(
       'SELECT id, product_id, batch_id, movement_date, type, qty_delta_milli, '
-      'source_type, source_id, note, reason, created_at FROM stock_movements '
+      'source_type, source_id, note, reason, staff_id, created_at '
+      'FROM stock_movements '
       'WHERE store_id = ? ORDER BY movement_date, created_at',
       variables: [Variable<String>(storeId)],
       readsFrom: {_db.stockMovements},
@@ -216,6 +273,7 @@ class BackupService {
         'source_id',
         'note',
         'reason',
+        'staff_id',
         'created_at',
       ],
       for (final r in rows)
@@ -230,6 +288,7 @@ class BackupService {
           r.read<String?>('source_id') ?? '',
           r.read<String?>('note') ?? '',
           r.read<String?>('reason') ?? '',
+          r.read<String?>('staff_id') ?? '',
           r.read<String>('created_at'),
         ],
     ]);

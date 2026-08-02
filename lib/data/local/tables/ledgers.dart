@@ -1,6 +1,13 @@
 import 'package:drift/drift.dart';
 
-// THE TWO APPEND-ONLY LEDGERS (CLAUDE.md §4). IMMUTABLE.
+// THE APPEND-ONLY LEDGERS (CLAUDE.md §4). IMMUTABLE.
+//
+// Four of them now: khata (customers), stock (FCO), supplier (payables) and
+// staff advances. Each is a SEPARATE TABLE rather than one ledger with a party
+// dimension, for the reason set out in docs/DECISIONS.md §17: a khata query
+// cannot accidentally see a supplier's or an employee's rows, because those rows
+// are not in the table being summed. Safety by construction beats a WHERE clause
+// somebody will forget.
 //
 // Never UPDATE, never soft-delete a row here. There is deliberately NO
 // deleted_at and NO updated_at column — a row, once written, is frozen.
@@ -121,6 +128,56 @@ class SupplierLedgerEntries extends Table {
 
   /// Who bought on credit / paid the distributor.
   TextColumn get staffId => text().named('staff_id').nullable()();
+
+  /// Write timestamp only. No updated_at: rows are immutable.
+  TextColumn get createdAt => text().named('created_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Staff salary-advance ledger. What an employee owes the shop =
+/// Σ advances − Σ repayments.
+///
+/// The FOURTH append-only ledger, and a separate table for exactly the reason
+/// the supplier one is (docs/DECISIONS.md §17): an employee advance is not
+/// customer udhaar and not a distributor payable, and no query that sums one
+/// should ever be able to see the others. `test/staff_advance_test.dart` asserts
+/// that non-contamination explicitly, as the supplier tests do.
+///
+/// **Advances only.** No attendance, leave, salary structure, payslip or
+/// statutory deduction lives here or should be added — see
+/// `features/staff/domain/staff_advance.dart`.
+class StaffAdvanceEntries extends Table {
+  @override
+  String get tableName => 'staff_advance_entries';
+
+  TextColumn get id => text()();
+  TextColumn get storeId => text().named('store_id')();
+
+  /// The employee this advance belongs to.
+  TextColumn get staffId => text().named('staff_id')();
+
+  TextColumn get entryDate => text().named('entry_date')();
+
+  /// 'advance' | 'repayment' | 'opening' | 'adjustment'.
+  TextColumn get type => text()();
+
+  /// Signed paise, read from the shop's side: positive increases what the
+  /// EMPLOYEE owes the shop, negative reduces it. Same convention as the other
+  /// three ledgers, so all four read "positive = outstanding".
+  IntColumn get amountPaise => integer().named('amount_paise')();
+
+  /// 'manual' | 'opening'.
+  TextColumn get sourceType => text().named('source_type')();
+  TextColumn get sourceId => text().named('source_id').nullable()();
+  TextColumn get note => text().nullable()();
+
+  /// WHO handed the money over — distinct from [staffId], who received it.
+  /// Both matter: "Sunita gave Ramesh ₹2,000" is two names, and a ledger that
+  /// records only one of them answers half the question.
+  TextColumn get recordedByStaffId =>
+      text().named('recorded_by_staff_id').nullable()();
 
   /// Write timestamp only. No updated_at: rows are immutable.
   TextColumn get createdAt => text().named('created_at')();

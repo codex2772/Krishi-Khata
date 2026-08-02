@@ -114,10 +114,11 @@ void main() {
       await seed();
       final result = await h.backup.backupNow();
 
-      // One snapshot + one CSV for each of the THREE append-only ledgers.
-      expect(result.files, hasLength(4));
+      // One snapshot + one CSV for each of the FOUR append-only ledgers
+      // (khata, supplier, staff advances, stock).
+      expect(result.files, hasLength(5));
       expect(result.files.where((f) => f.endsWith('.db')), hasLength(1));
-      expect(result.files.where((f) => f.endsWith('.csv')), hasLength(3));
+      expect(result.files.where((f) => f.endsWith('.csv')), hasLength(4));
       for (final f in result.files) {
         expect(File(f).existsSync(), isTrue, reason: f);
       }

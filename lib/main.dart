@@ -22,6 +22,7 @@ import 'features/suppliers/data/supplier_payment_service.dart';
 import 'features/suppliers/data/supplier_repository.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
+import 'features/staff/data/staff_advance_repository.dart';
 import 'features/staff/data/staff_repository.dart';
 import 'features/billing/data/batch_repository.dart';
 import 'features/billing/data/billing_service.dart';
@@ -138,6 +139,8 @@ Future<void> main() async {
     exporter: ReportExporter(exportFolder),
     staff: staff,
     roles: roles,
+    staffAdvances:
+        StaffAdvanceRepository(db, storeId: storeId, actor: staffSession),
     staffSession: staffSession,
   ));
 }

@@ -12,9 +12,9 @@ here is reconstructed from memory.
 | Command | Result |
 |---|---|
 | `flutter analyze` | **No issues found!** (6.7s) |
-| `flutter test` | **333/333 passed** (was 270 before the staff slice) |
-| `dart test test_native/` (live local backend) | **20/20 passed** — incl. 12 new role/RLS/sync-stream tests |
-| `psql` against the local Postgres | 21 tables (staff, role_permissions, store_user_permissions added), role-aware policies on every table, `staff_id` on all 7 attributed tables |
+| `flutter test` | **366/366 passed** (was 270 before the staff slices) |
+| `dart test test_native/` (live local backend) | **23/23 passed** — incl. 15 new role/RLS/sync-stream tests |
+| `psql` against the local Postgres | 22 tables (staff, role_permissions, store_user_permissions, staff_advance_entries added), role-aware policies on every table, `staff_id` on all 7 attributed tables |
 | `flutter build web --release -t lib/main_dev.dart` | passed 2026-08-01, **not re-run today** |
 | `flutter build windows` | **never run — no `windows/` directory exists** |
 
@@ -22,8 +22,8 @@ Gates 2b and 12 were closed on 2026-08-01 and **independently re-verified today*
 stack was brought up from cold (`tools/local-backend/setup.sh`), the server schema and RLS
 were queried directly, and the native tests were re-run green against it. The staff slice (2026-08-02) brought the total to 20 and found that `setup.sh` had been applying **only** `0001_init.sql`, so the local stack had silently drifted behind the repo — it now replays the whole migration folder every run.
 
-Source: ~18,600 lines of Dart in `lib/` (excluding generated), **353 declared tests**
-(333 under `flutter test` + 20 native), 462 ARB message keys in both `en` and `hi`.
+Source: ~19,700 lines of Dart in `lib/` (excluding generated), **389 declared tests**
+(366 under `flutter test` + 23 native), 475 ARB message keys in both `en` and `hi`.
 
 ---
 
@@ -135,10 +135,10 @@ asserted to exist, not to write (widget-test-zone limitation).
 
 ### 1.6 Offline-first + sync — **80%**
 
-**Exists:** `powersync_schema.dart` (17 synced tables), `connector.dart` + `crud_uploader.dart`
+**Exists:** `powersync_schema.dart` (20 synced tables), `connector.dart` + `crud_uploader.dart`
 (Flutter-free drain loop behind a `RestGateway` seam), `powersync_service.dart`,
 `session_controller.dart` (sync starts only after sign-in), `sign_in_screen.dart` with a
-"Continue offline" escape, four Postgres migrations, `powersync/sync_rules.yaml`, and the
+"Continue offline" escape, six Postgres migrations, `powersync/sync_rules.yaml`, and the
 self-hosted stack in `tools/local-backend/`.
 
 **Tests — 22**: `session_controller` 7 (`connect()` fires on auth success, **not** on
@@ -423,6 +423,56 @@ audit log of *permission changes* — the matrix is a mutable config table, not 
 
 ---
 
+### 1.15 Staff advances — **85%** *(new)*
+
+**Exists:** `staff_advance_entries` — the **fourth append-only ledger** — with
+`features/staff/domain/staff_advance.dart`,
+`features/staff/data/staff_advance_repository.dart`, balance queries in
+`data/local/queries/balances.dart`, and two screens
+(`staff_advances_screen.dart` with per-employee derived balances and a store
+total, `staff_advance_statement_screen.dart` with a running balance and
+give/repay/reverse). Migration `0006_staff_advances.sql`; its own
+permission-scoped PowerSync bucket; a fourth CSV in every backup.
+
+**Scope is the feature.** Advance given, repayment/adjustment, running balance.
+Attendance, leave, salary structures, payslips and statutory deductions are
+deliberately NOT built and should not be — payroll in India means statutory
+filing, and a half-built version of that is worse than none because a shopkeeper
+would trust it. Stated in the domain file, the table comment and the migration
+header so the temptation is refused three times. DECISIONS §25.
+
+**Tests — 34** (`staff_advance_test` 24, `staff_advance_screen_test` 7, plus 3
+native): the balance is derived across advance/repayment/opening/adjustment and
+**no `balance` column exists**; the running balance accumulates chronologically;
+over-repayment yields a negative balance rather than a clamped zero; a reversal
+cancels an entry while leaving the original byte-identical and pointing back at
+what it reversed; zero and wrong-signed amounts are refused (in Dart AND by a
+Postgres CHECK); the append-only guard blocks UPDATE and DELETE on the table;
+a biller can neither write themselves an advance nor reverse one; single-user
+mode still works with attribution null; both names are recorded (who received
+it, who handed it over) and cannot be rewritten; the fourth CSV lands in the
+backup with the sign intact.
+
+**Non-contamination is asserted explicitly**, as the supplier ledger's tests
+are: an advance and a repayment leave the customer's outstanding and the
+supplier's payable byte-identical, the three store totals stay in their own
+tables, and an advance never appears in the day book (money left the till, but
+it is neither a sale nor a collection — showing it as either would misstate the
+day's takings).
+
+**Server-side — 3 native tests:** a biller is refused an advance INSERT and their
+SELECT comes back empty (wage data is read-gated, unlike the payables ledger);
+an UPDATE changes nothing; the CHECK constraint rejects a wrong-signed repayment
+and a zero entry; and a role without `staff_advance.manage` receives **0**
+advance rows over the sync stream.
+
+**Missing:** no link from an advance to a wage payment (that is payroll, and out
+of scope); no advance report or CSV export from the Reports screen — the data is
+in the backup CSV but not offered as a report; no ceiling or approval flow on
+how much can be advanced.
+
+---
+
 ### Module summary
 
 | Module | % | Tests | Biggest gap |
@@ -441,8 +491,9 @@ audit log of *permission changes* — the matrix is a mutable config table, not 
 | i18n | 90% | 27 | only en+hi exist; never seen at real Windows DPI |
 | UI / nav shell | 80% | 6 | dark theme unreachable |
 | Staff + access control *(new)* | 85% | 70 | one cloud session per laptop (DECISIONS §24) |
+| Staff advances *(new)* | 85% | 34 | no wage-deduction link (that would be payroll) |
 
-**353 tests total** (333 headless + 20 native), all passing.
+**389 tests total** (366 headless + 23 native), all passing.
 
 ---
 
@@ -493,13 +544,13 @@ judgement and every "it works" remains *unverified on target*.
 | 6 | Language toggle | **CLOSED.** Every screen is now Hindi-tested at 1366x768 (§1.12). |
 | 7 | **Print transport** | **OPEN — written, never executed.** Win32 spooler + serial via FFI; the API surface type-checks, runtime behaviour is proven by nothing. Marked seam in `windows_raw_printer.dart`. |
 | 8 | WhatsApp / call launch | **CLOSED** (code path; never run on a device). |
-| 9 | Auto-backup | **CLOSED.** The CSV coverage regression is fixed — all three ledgers export, `stock_movements` carries `reason` (§1.7). |
+| 9 | Auto-backup | **CLOSED.** The CSV coverage regression is fixed — all four ledgers export, `stock_movements` carries `reason` (§1.7). |
 | 10 | Dashboard + reports | **CLOSED.** |
 | 11 | **Nothing merged to `main`** | **OPEN.** `origin/main` is still at `Initial commit`; HEAD is 17 commits ahead. |
 | 12 | **Local DB schema upgrade path** | **CLOSED 2026-08-01, re-verified 2026-08-02.** `schemaVersion` bumped to 2; `onUpgrade` (and a defensive `beforeOpen`) now run `reconcileLocalSchema`, which creates missing tables and adds missing columns by comparing the live database against `allTables` — generic, additive, and future-proof rather than a per-version script. The synced path returns early, because PowerSync reconciles its own schema (proven by `test_native/powersync_schema_evolution_test.dart`). Restore now distinguishes an **older-version** backup from a corrupt one and refuses it with a plain message. `test/schema_upgrade_test.dart` (8 tests) starts from a deliberately old-shaped file — the blind spot that hid this. See DECISIONS §22. |
 | 13 | GST-inclusive pricing | **OPEN — question for you.** Moot while the pilot is composition. |
 | 14 | **FCO register format** | **OPEN — confirm against the pilot state's actual form.** Defaults are placeholders, not researched truth. |
-| 16 | **Role enforcement at the server** | **CLOSED 2026-08-02.** Not a UI check: 12 native tests drive live Postgres with each role's own JWT. A biller gets 201 on a `debit` ledger row and `403/42501` on a `credit` one from the same table; is refused `payments`, `write_off`, `settings`, and self-granting a permission; a matrix revoke flips the server within one statement; `staff_id` is write-once even for an owner; and a role with neither khata permission receives **0** ledger rows over the sync stream. See DECISIONS §24. |
+| 16 | **Role enforcement at the server** | **CLOSED 2026-08-02.** Not a UI check: 12 native tests drive live Postgres with each role's own JWT. A biller gets 201 on a `debit` ledger row and `403/42501` on a `credit` one from the same table; is refused `payments`, `write_off`, `settings`, and self-granting a permission; a matrix revoke flips the server within one statement; `staff_id` is write-once even for an owner; and a role with neither khata permission receives **0** ledger rows over the sync stream. Extended 2026-08-02 to the fourth ledger: a biller cannot read or write staff advances, and a role without `staff_advance.manage` receives 0 advance rows over the stream. See DECISIONS §24, §25. |
 | 17 | **One cloud session per shared laptop** | **OPEN — by design, needs a call.** PIN switching is local, so the server sees the laptop's account, not the person. Real per-account enforcement means one Supabase login per staff member (link via `staff.auth_user_id`). Fine for one counter in one room; state it to the pilot. DECISIONS §24. |
 | 15 | **Browser-preview report discrepancy** | **OPEN — unexplained.** The FCO opening/receipts split is correct natively and inverted in the dart2js/WASM preview. Ruled out: stale JS, stale seed data, numbered SQL parameters. Native is the shipping target and is tested; do not sign off report correctness from the preview. |
 
@@ -582,20 +633,23 @@ Hindi/English. The remaining gaps are verification and polish, not absent featur
 
 ---
 
-## 6. What the four new slices changed about earlier modules
+## 6. What the new slices changed about earlier modules
 
 **Schema lockstep — verified table-by-table and column-by-column today.**
 
 | | Drift | PowerSync | Postgres | Sync rules |
 |---|---|---|---|---|
-| All 17 synced tables | ✅ | ✅ | ✅ | ✅ |
+| All 20 synced tables | ✅ | ✅ | ✅ | ✅ |
 | `local_counters` | ✅ | — | — | — |
 | `store_users` | — | — | ✅ | ✅ |
 
 Both asymmetries are correct and intentional: `local_counters` is device-local and
 non-synced (CLAUDE.md §10); `store_users` is server-side RLS membership. Every new column
 (`issuing_authority`, `reason`, `payment_type`, `amount_paid_paise`, `promise_date`,
-`fco_license`, `gstin`) is present in all three client-side sources.
+`fco_license`, `gstin`, and `staff_id` on all seven attributed tables) is present in all
+three client-side sources. `store_user_permissions` is a fourth intentional asymmetry:
+Postgres + sync rules only, because it is a server-side projection the device does not
+need (DECISIONS §24).
 
 **The supplier-ledger decision (parallel table vs party dimension) — held up.**
 `docs/DECISIONS.md` §17 chose a parallel `supplier_ledger_entries` table. Checked today:
@@ -621,22 +675,47 @@ running local Postgres returns exactly those 8 rows (re-queried 2026-08-02), and
 round-trip test proves an UPDATE against a ledger changes nothing. Precise behaviour —
 **no-op, not error** — is recorded in DECISIONS §23.
 
-**Append-only guard — extended correctly.** `protectedTables` now holds all three ledgers;
-the word-boundary regex still prevents lookalike-name false positives, and both UPDATE and
-DELETE on the new ledger are asserted to throw.
+**Append-only guard — extended correctly.** `protectedTables` now holds all **four**
+ledgers (`staff_advance_entries` joined them in 0006); the word-boundary regex still
+prevents lookalike-name false positives, and both UPDATE and DELETE on each new ledger are
+asserted to throw.
 
 **Regressions the new work introduced:**
 
-1. ~~**Backup CSV no longer covers all ledgers**~~ — **fixed 2026-08-01** (§1.7). All three
-   ledgers get a CSV and `stock_movements` carries `reason`.
+1. ~~**Backup CSV no longer covers all ledgers**~~ — **fixed 2026-08-01** (§1.7), and kept
+   in step 2026-08-02: all **four** ledgers get a CSV, each carries `staff_id`, and
+   `stock_movements` carries `reason`.
 2. ~~**Restore's required-table list was not updated**~~ — **fixed 2026-08-01** (gate 12).
    The list is now split into `_identifyingTables` + `_tablesAddedSinceV1`, and an old
    snapshot is refused as `outdatedSchema` instead of validating into a broken app.
 3. ~~**Settings outgrew its screen**~~ — **withdrawn 2026-08-02.** Measured at 1366x768 it
    scrolls 2.1 screens with no overflow and no truncation. The 2800px test viewport was a
    harness convenience misread as a layout signal.
-4. **CLAUDE.md §4's "two append-only ledgers" wording is stale** (§5.4). **Still open** —
-   there are three ledgers, and the guard and RLS both cover all three.
+4. ~~**CLAUDE.md §4's "two append-only ledgers" wording is stale**~~ — **fixed
+   2026-08-02.** There are now **four** (khata, stock, supplier, staff advances) and
+   CLAUDE.md §4 says so, along with the rule for adding a fifth.
+
+**What the two staff slices changed (2026-08-02).**
+
+- **Every blanket RLS policy was replaced.** Migration 0005 drops the
+  `<table>_rw` member policies from 0001–0003 and re-creates them as
+  `<table>_select` + `<table>_write`, the latter gated on one permission each.
+  Re-applying the folder in order lands on 0005/0006, which is the correct end
+  state — and every migration was made re-appliable so that replay is possible
+  at all.
+- **`tools/local-backend/setup.sh` was applying only `0001_init.sql`.** The local
+  stack had been silently behind the repo since migration 0002. It now replays
+  the whole folder every run, and provisions one test account per role.
+- **The sync rules gained permission-scoped buckets.** Khata and staff advances
+  no longer ride in `by_store`. Note `IN (…)` is rejected by the service in a
+  parameter query and takes the replicator down, so "khata.view OR reports.view"
+  is expressed as two buckets carrying the same rows.
+- **Services grew an `Actor`.** `BillingService`, `PaymentService`,
+  `LedgerRepository`, `StockService`, `SupplierLedgerRepository` and
+  `SupplierPaymentService` all take one, defaulting to `SingleUserActor` — which
+  is why 270 pre-existing tests needed no edits.
+- **Backup and the day book both widened**: a fourth CSV, `staff_id` in all four,
+  and a "By" column joined onto `staff` in the day book.
 
 ---
 

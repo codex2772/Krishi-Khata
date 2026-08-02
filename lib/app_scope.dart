@@ -21,6 +21,7 @@ import 'features/suppliers/data/supplier_repository.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
 import 'features/staff/data/role_repository.dart';
+import 'features/staff/data/staff_advance_repository.dart';
 import 'features/staff/data/staff_repository.dart';
 
 /// Dependency holder for the current store, exposed to the widget tree. Keeps
@@ -51,6 +52,7 @@ class AppScope extends InheritedWidget {
     required this.exporter,
     required this.staff,
     required this.roles,
+    required this.staffAdvances,
     required this.staffSession,
     required super.child,
   });
@@ -77,6 +79,9 @@ class AppScope extends InheritedWidget {
   final ReportExporter exporter;
   final StaffRepository staff;
   final RoleRepository roles;
+
+  /// The fourth append-only ledger: salary advances (advances only, not payroll).
+  final StaffAdvanceRepository staffAdvances;
 
   /// Who is at the counter and what they may do. Screens read
   /// `AppScope.of(context).staffSession.can(Perm.x)` to gate their controls;

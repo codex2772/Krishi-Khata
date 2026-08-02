@@ -4,6 +4,7 @@ import 'package:krishi_khata/app_scope.dart';
 import 'package:krishi_khata/core/auth/staff_session.dart';
 import 'package:krishi_khata/core/platform/export_folder.dart';
 import 'package:krishi_khata/features/staff/data/role_repository.dart';
+import 'package:krishi_khata/features/staff/data/staff_advance_repository.dart';
 import 'package:krishi_khata/features/staff/data/staff_repository.dart';
 import 'package:krishi_khata/features/backup/data/backup_service.dart';
 import 'package:krishi_khata/features/backup/data/restore_service.dart';
@@ -78,6 +79,7 @@ Widget _wrap(_Ctx c, Widget child) => AppScope(
       exporter: ReportExporter(ExportFolder(config: c.config)),
       staff: StaffRepository(c.db, storeId: c.storeId),
       roles: RoleRepository(c.db, storeId: c.storeId),
+      staffAdvances: StaffAdvanceRepository(c.db, storeId: c.storeId),
       // No staff seeded: single-user mode, nothing gated — exactly the
       // behaviour this test asserted before staff existed.
       staffSession: StaffSession.singleUser(),

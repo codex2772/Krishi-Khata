@@ -251,8 +251,8 @@ void main() {
     });
   });
 
-  group('Backup covers all three ledgers', () {
-    test('writes a supplier-ledger CSV alongside the other two', () async {
+  group('Backup covers all four ledgers', () {
+    test('writes a supplier-ledger CSV alongside the other three', () async {
       final live = await Directory.systemTemp.createTemp('kk-backup-three');
       addTearDown(() => live.deleteSync(recursive: true));
       final dbPath = '${live.path}${Platform.pathSeparator}krishi_khata.db';
@@ -283,8 +283,9 @@ void main() {
 
       final result = await backup.backupNow();
       expect(result.ok, isTrue, reason: result.detail);
-      expect(result.files.where((f) => f.endsWith('.csv')), hasLength(3),
-          reason: 'one CSV per append-only ledger');
+      expect(result.files.where((f) => f.endsWith('.csv')), hasLength(4),
+          reason: 'one CSV per append-only ledger — khata, supplier, staff '
+              'advances, stock');
 
       final supplierCsv = await backup.exportSupplierLedgerEntriesCsv();
       expect(supplierCsv, contains('supplier_id'));

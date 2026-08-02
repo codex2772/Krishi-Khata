@@ -692,3 +692,70 @@ Every sale, payment, write-off, purchase and ledger row carries `staff_id`.
   stack had been running behind the repo. It now replays the whole migration
   folder in order on every run, and every migration was made re-appliable
   (`drop policy if exists` before each `create policy`) to allow that.
+
+## 25. Staff advances are a fourth ledger, and payroll is out of scope
+**Decided 2026-08-02.** A Krishi Kendra hands its staff money ahead of wages and
+tracks it on the back of a calendar. That is worth building. Payroll is not.
+
+### What was built, and what was refused
+
+**In:** advance given, repayment/adjustment, running balance, per-employee
+statement, store total. One table, four entry types, integer paise.
+
+**Out, and to stay out:** attendance, leave, salary structures, payslips,
+statutory deductions (PF/ESI/TDS). Not "later" — a different product. Payroll in
+India means statutory filing, and a half-built version of that is worse than
+none, because a shopkeeper would trust it. The scope is stated three times where
+someone might be tempted to extend it: the domain file, the table doc comment,
+and the migration header.
+
+The one thing a shop will ask for and not get is "deduct this advance from next
+month's salary automatically". That requires knowing what the salary is, which
+is payroll. The honest version is what is built: record the repayment when the
+wages are actually paid.
+
+### Why a fourth TABLE, not a party column on `ledger_entries`
+
+Exactly the argument §17 made for the supplier ledger, and it did not get weaker
+by being made twice. An advance to Ramesh is not udhaar owed by a farmer. If
+both lived in one table with a `party_type` discriminator, then every khata
+query would be one forgotten `WHERE party_type = 'customer'` away from telling a
+farmer he owes his shopkeeper's staff advances.
+
+Four tables mean that class of bug is not *avoided*, it is *unrepresentable*.
+`test/staff_advance_test.dart` asserts it directly: an advance and a repayment
+move the employee's balance and leave the customer's outstanding and the
+supplier's payable byte-identical.
+
+Cost: a fourth near-identical repository, and a fourth entry in the guard, the
+backup, the sync rules and the RLS block. Paid knowingly, twice now.
+
+### Same discipline as the other three (CLAUDE.md §4)
+
+- Append-only. No `updated_at`, no `deleted_at`, INSERT+SELECT policies only.
+- The balance is `Σ amount_paise`, derived on read. A test asserts no `balance`
+  column exists, the way the khata and stock tests do.
+- Corrections are opposite-signed `adjustment` rows pointing at what they
+  reversed. `AppendOnlyGuard` covers the table locally; RLS covers it remotely.
+- Signs read from the shop's side, matching all three siblings: **positive =
+  outstanding**. An advance and an opening are positive, a repayment negative,
+  enforced by a CHECK constraint rather than by convention.
+- Over-repayment yields a **negative** balance rather than a clamped zero. The
+  shop genuinely owes that employee ₹200 and the ledger should say so.
+
+### Two names on every row
+
+`staff_id` is who *received* the advance; `recorded_by_staff_id` is who *handed
+it over*. A ledger that records only one of them answers half the question a
+shopkeeper asks it — "who gave Ramesh that ₹2,000?" is the whole point of
+writing it down.
+
+### Wage data is read-gated, unlike the payables ledger
+
+The supplier ledger is readable by any store member; this one is not. What the
+shop pays its people, and who is carrying an advance, is not something a biller
+at the counter needs. So `staff_advance_entries` takes `staff_advance.manage`
+for **SELECT** as well as INSERT, and gets its own permission-scoped PowerSync
+bucket so the rows never reach that device at all. Both halves are asserted
+against the live stack: a biller's read comes back empty, and a role without the
+permission receives zero advance rows over the sync stream.

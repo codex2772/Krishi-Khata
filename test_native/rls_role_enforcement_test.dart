@@ -413,6 +413,137 @@ void main() {
       expect(row['staff_id'], staffId);
     });
 
+    test('staff advances: a BILLER can neither read nor write them', () async {
+      if (!_canRun) return skipIfUnconfigured();
+      // Wage data. The UI hides it, but the reason a biller cannot see who is
+      // carrying an advance is that the SELECT policy needs
+      // `staff_advance.manage`, which they do not hold.
+      final employeeId = Ids.newId();
+      final seeded = await owner.insert('staff', {
+        'id': employeeId,
+        'store_id': storeId,
+        'name': 'Advance test employee',
+        'role': 'biller',
+        'is_active': true,
+        'created_at': _now(),
+        'updated_at': _now(),
+      });
+      expect(_ok(seeded), isTrue, reason: seeded.body);
+
+      Map<String, dynamic> advance(String type, int amount) => {
+            'id': Ids.newId(),
+            'store_id': storeId,
+            'staff_id': employeeId,
+            'entry_date': _today(),
+            'type': type,
+            'amount_paise': amount,
+            'source_type': 'manual',
+            'created_at': _now(),
+          };
+
+      final ownerWrite =
+          await owner.insert('staff_advance_entries', advance('advance', 200000));
+      expect(_ok(ownerWrite), isTrue, reason: ownerWrite.body);
+
+      final billerWrite = await biller.insert(
+          'staff_advance_entries', advance('advance', 500000));
+      print('  biller → give themselves an advance: ${billerWrite.statusCode}');
+      expect(_deniedByRls(billerWrite), isTrue);
+
+      final billerRead =
+          await biller.get('staff_advance_entries', 'select=id&limit=1');
+      print('  biller → read advances: ${billerRead.statusCode} '
+          '${billerRead.body}');
+      // A SELECT policy that matches nothing yields 200 with an empty array,
+      // not a 403 — the rows are simply invisible. Either shape is a refusal;
+      // what must never happen is a row coming back.
+      expect(_ok(billerRead) ? jsonDecode(billerRead.body) as List : const [],
+          isEmpty,
+          reason: 'wage data must not reach a counter role');
+
+      final ownerRead =
+          await owner.get('staff_advance_entries', 'select=id&limit=1');
+      expect((jsonDecode(ownerRead.body) as List), isNotEmpty,
+          reason: 'the control: the owner does see it');
+    });
+
+    test('staff advances are append-only server-side', () async {
+      if (!_canRun) return skipIfUnconfigured();
+      final employeeId = Ids.newId();
+      await owner.insert('staff', {
+        'id': employeeId,
+        'store_id': storeId,
+        'name': 'Immutability test employee',
+        'role': 'biller',
+        'is_active': true,
+        'created_at': _now(),
+        'updated_at': _now(),
+      });
+
+      final entryId = Ids.newId();
+      final created = await owner.insert('staff_advance_entries', {
+        'id': entryId,
+        'store_id': storeId,
+        'staff_id': employeeId,
+        'entry_date': _today(),
+        'type': 'advance',
+        'amount_paise': 100000,
+        'source_type': 'manual',
+        'created_at': _now(),
+      });
+      expect(_ok(created), isTrue, reason: created.body);
+
+      // No UPDATE policy exists, so RLS makes the statement match zero rows —
+      // PostgREST reports success and nothing changes (DECISIONS §23).
+      await owner.patch(
+          'staff_advance_entries', 'id=eq.$entryId', {'amount_paise': 999999});
+      final after = await owner.get(
+          'staff_advance_entries', 'id=eq.$entryId&select=amount_paise');
+      expect((jsonDecode(after.body) as List).single['amount_paise'], 100000,
+          reason: 'the fourth ledger is as immutable as the other three');
+    });
+
+    test('the CHECK constraint rejects a wrong-signed advance', () async {
+      if (!_canRun) return skipIfUnconfigured();
+      // A repayment that increases the debt would be a silent data error, so
+      // the sign is a database constraint, not a code convention.
+      final employeeId = Ids.newId();
+      await owner.insert('staff', {
+        'id': employeeId,
+        'store_id': storeId,
+        'name': 'Sign test employee',
+        'role': 'biller',
+        'is_active': true,
+        'created_at': _now(),
+        'updated_at': _now(),
+      });
+
+      final wrongSign = await owner.insert('staff_advance_entries', {
+        'id': Ids.newId(),
+        'store_id': storeId,
+        'staff_id': employeeId,
+        'entry_date': _today(),
+        'type': 'repayment',
+        'amount_paise': 5000, // must be negative
+        'source_type': 'manual',
+        'created_at': _now(),
+      });
+      print('  wrong-signed repayment: ${wrongSign.statusCode}');
+      expect(_ok(wrongSign), isFalse);
+
+      final zero = await owner.insert('staff_advance_entries', {
+        'id': Ids.newId(),
+        'store_id': storeId,
+        'staff_id': employeeId,
+        'entry_date': _today(),
+        'type': 'advance',
+        'amount_paise': 0,
+        'source_type': 'manual',
+        'created_at': _now(),
+      });
+      expect(_ok(zero), isFalse, reason: 'a zero entry says nothing');
+    });
+
     test('an unrelated edit to the same sale still works', () async {
       if (!_canRun) return skipIfUnconfigured();
       // The write-once trigger must not have frozen the whole row.
@@ -531,6 +662,13 @@ void main() {
         print('  …and still receives $customers customers');
         expect(customers, greaterThan(0),
             reason: 'the bucket split is surgical, not a blanket cut-off');
+
+        // Wage data has its own bucket on the same principle, and this role
+        // holds `staff_advance.manage` no more than it holds khata.view.
+        final advances =
+            await rowsDeliveredTo(stripped, 'staff_advance_entries');
+        print('  …and receives $advances staff-advance rows');
+        expect(advances, 0);
       } finally {
         final restore = await owner.insert('role_permissions', {
           'id': Ids.newId(),

@@ -28,6 +28,7 @@ import 'features/suppliers/data/supplier_repository.dart';
 import 'features/reports/data/report_exporter.dart';
 import 'features/reports/data/reports_repository.dart';
 import 'features/staff/data/role_repository.dart';
+import 'features/staff/data/staff_advance_repository.dart';
 import 'features/staff/data/staff_repository.dart';
 import 'l10n/app_localizations.dart';
 import 'ui/shell/app_shell.dart';
@@ -60,6 +61,7 @@ class KrishiKhataApp extends StatelessWidget {
     required this.exporter,
     required this.staff,
     required this.roles,
+    required this.staffAdvances,
     required this.staffSession,
     required this.session,
     required this.localeController,
@@ -87,6 +89,7 @@ class KrishiKhataApp extends StatelessWidget {
   final ReportExporter exporter;
   final StaffRepository staff;
   final RoleRepository roles;
+  final StaffAdvanceRepository staffAdvances;
   final StaffSession staffSession;
   final SessionController session;
   final LocaleController localeController;
@@ -118,6 +121,7 @@ class KrishiKhataApp extends StatelessWidget {
       exporter: exporter,
       staff: staff,
       roles: roles,
+      staffAdvances: staffAdvances,
       staffSession: staffSession,
       child: _BackupOnExit(
         backup: backup,

@@ -27,6 +27,7 @@ import 'package:krishi_khata/core/platform/export_folder.dart';
 import 'package:krishi_khata/core/auth/permissions.dart';
 import 'package:krishi_khata/core/auth/staff_session.dart';
 import 'package:krishi_khata/features/staff/data/role_repository.dart';
+import 'package:krishi_khata/features/staff/data/staff_advance_repository.dart';
 import 'package:krishi_khata/features/staff/data/staff_repository.dart';
 import 'package:krishi_khata/l10n/app_localizations.dart';
 
@@ -56,6 +57,7 @@ class Harness {
   final ReportExporter exporter;
   final StaffRepository staff;
   final RoleRepository roles;
+  final StaffAdvanceRepository staffAdvances;
   final StaffSession staffSession;
 
   Harness(
@@ -81,6 +83,7 @@ class Harness {
     this.exporter,
     this.staff,
     this.roles,
+    this.staffAdvances,
     this.staffSession,
   );
 
@@ -156,6 +159,7 @@ Future<Harness> newHarness({String? scheme, Actor? actor}) async {
     ReportExporter(folder),
     staff,
     roles,
+    StaffAdvanceRepository(db, storeId: storeId, actor: acting),
     staffSession,
   );
 }
@@ -228,6 +232,7 @@ Widget _scope(Harness h, Widget child) => AppScope(
       exporter: h.exporter,
       staff: h.staff,
       roles: h.roles,
+      staffAdvances: h.staffAdvances,
       staffSession: h.staffSession,
       child: child,
     );

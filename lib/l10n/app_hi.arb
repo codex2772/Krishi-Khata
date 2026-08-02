@@ -525,5 +525,20 @@
   "recordedBy": "{name} द्वारा",
   "@recordedBy": { "placeholders": { "name": {} } },
   "staffColumn": "किसने",
-  "attributionUnknown": "—"
+  "attributionUnknown": "—",
+
+  "advancesTitle": "स्टाफ़ अग्रिम",
+  "advancesAction": "स्टाफ़ अग्रिम",
+  "advancesTotal": "बकाया अग्रिम",
+  "advancesOutstanding": "बकाया अग्रिम",
+  "advancesShopOwes": "दुकान पर बकाया",
+  "advancesNoneOutstanding": "कोई अग्रिम बकाया नहीं",
+  "advancesNoStaff": "पहले स्टाफ़ जोड़ें — अग्रिम किसी व्यक्ति को दिया जाता है, अभी कोई नहीं है।",
+  "advancesStatementEmpty": "अभी कोई अग्रिम नहीं।",
+  "advancesGive": "अग्रिम दें",
+  "advancesRepay": "वापसी दर्ज करें",
+  "advancesAdvance": "अग्रिम",
+  "advancesRepayment": "वापसी",
+  "advancesOpening": "पिछला अग्रिम",
+  "advancesScopeNote": "सिर्फ़ अग्रिम — यह पेरोल नहीं है। हाज़िरी, छुट्टी और वेतन गणना जानबूझकर ऐप का हिस्सा नहीं हैं।"
 }

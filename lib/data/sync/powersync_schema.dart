@@ -253,6 +253,23 @@ const schema = Schema([
     Index('supplier_ledger_supplier', [IndexedColumn('supplier_id')]),
     Index('supplier_ledger_store', [IndexedColumn('store_id')]),
   ]),
+  // The fourth append-only ledger: salary advances. Advances only — no
+  // attendance, leave, salary structure or payslip (features/staff/domain).
+  Table('staff_advance_entries', [
+    Column.text('store_id'),
+    Column.text('staff_id'),
+    Column.text('entry_date'),
+    Column.text('type'),
+    Column.integer('amount_paise'),
+    Column.text('source_type'),
+    Column.text('source_id'),
+    Column.text('note'),
+    Column.text('recorded_by_staff_id'),
+    Column.text('created_at'),
+  ], indexes: [
+    Index('staff_advance_staff', [IndexedColumn('staff_id')]),
+    Index('staff_advance_store', [IndexedColumn('store_id')]),
+  ]),
   Table('stock_movements', [
     Column.text('store_id'),
     Column.text('product_id'),

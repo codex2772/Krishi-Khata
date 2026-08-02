@@ -32,6 +32,8 @@ import 'package:krishi_khata/features/staff/ui/role_matrix_screen.dart';
 import 'package:krishi_khata/features/staff/ui/staff_form_screen.dart';
 import 'package:krishi_khata/features/staff/ui/staff_list_screen.dart';
 import 'package:krishi_khata/features/staff/ui/staff_lock_screen.dart';
+import 'package:krishi_khata/features/staff/ui/staff_advance_statement_screen.dart';
+import 'package:krishi_khata/features/staff/ui/staff_advances_screen.dart';
 import 'package:krishi_khata/ui/shell/app_shell.dart';
 import 'package:krishi_khata/ui/theme/app_theme.dart';
 
@@ -489,6 +491,44 @@ void main() {
 
       expectNoOverflow(errors, 'Role matrix');
       expectNoTruncatedLabels(tester, 'Role matrix');
+      await h.close();
+    });
+
+    testWidgets('Staff advances list', (tester) async {
+      final h = await staffedShop();
+      final owner = (await h.staff.activeStaff())
+          .firstWhere((s) => s.role == StaffRole.owner);
+      await h.staffSession.signIn(staffId: owner.id, pin: '1111');
+      final employee = (await h.staff.activeStaff())
+          .firstWhere((s) => s.name == 'सुनीता बनसोडे');
+      await h.staffAdvances
+          .recordAdvance(staffId: employee.id, amountPaise: 2500000);
+
+      final errors = await pumpHi(tester, h, const StaffAdvancesScreen());
+      expect(find.text('सुनीता बनसोडे'), findsOneWidget);
+      expect(find.text('₹25,000.00'), findsWidgets); // lakh grouping intact
+      expectNoOverflow(errors, 'Staff advances');
+      expectNoTruncatedLabels(tester, 'Staff advances');
+      await h.close();
+    });
+
+    testWidgets('Staff advance statement', (tester) async {
+      final h = await staffedShop();
+      final owner = (await h.staff.activeStaff())
+          .firstWhere((s) => s.role == StaffRole.owner);
+      await h.staffSession.signIn(staffId: owner.id, pin: '1111');
+      final employee = (await h.staff.activeStaff())
+          .firstWhere((s) => s.name == 'सुनीता बनसोडे');
+      await h.staffAdvances.recordAdvance(
+          staffId: employee.id, amountPaise: 2500000, note: 'दिवाली अग्रिम');
+      await h.staffAdvances
+          .recordRepayment(staffId: employee.id, amountPaise: 500000);
+
+      final errors = await pumpHi(
+          tester, h, StaffAdvanceStatementScreen(staff: employee),
+          pushed: true);
+      expectNoOverflow(errors, 'Staff advance statement');
+      expectNoTruncatedLabels(tester, 'Staff advance statement');
       await h.close();
     });
 

@@ -527,5 +527,20 @@
   "recordedBy": "by {name}",
   "@recordedBy": { "placeholders": { "name": {} } },
   "staffColumn": "By",
-  "attributionUnknown": "—"
+  "attributionUnknown": "—",
+
+  "advancesTitle": "Staff advances",
+  "advancesAction": "Staff advances",
+  "advancesTotal": "Advances outstanding",
+  "advancesOutstanding": "Advance outstanding",
+  "advancesShopOwes": "Shop owes",
+  "advancesNoneOutstanding": "No advance outstanding",
+  "advancesNoStaff": "Add staff first — an advance is given to a person, so there is nobody to give one to yet.",
+  "advancesStatementEmpty": "No advances yet.",
+  "advancesGive": "Give advance",
+  "advancesRepay": "Record repayment",
+  "advancesAdvance": "Advance",
+  "advancesRepayment": "Repayment",
+  "advancesOpening": "Advance carried forward",
+  "advancesScopeNote": "Advances only — this is not payroll. Attendance, leave and salary calculation are deliberately not part of the app."
 }
